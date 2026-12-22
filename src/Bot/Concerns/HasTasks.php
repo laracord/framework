@@ -23,6 +23,10 @@ trait HasTasks
                 continue;
             }
 
+            if ($this->isShard() && ! in_array($task->getShard(), [null, $this->getShardId()], true)) {
+                continue;
+            }
+
             rescue(fn () => $task->boot());
         }
 

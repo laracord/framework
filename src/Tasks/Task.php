@@ -33,6 +33,11 @@ abstract class Task implements TaskContract
     protected bool $enabled = true;
 
     /**
+     * The shard to run the task on.
+     */
+    protected ?int $shard = null;
+
+    /**
      * Determine if the task is booted.
      */
     protected bool $booted = false;
@@ -123,6 +128,14 @@ abstract class Task implements TaskContract
     public function isEnabled(): bool
     {
         return $this->enabled;
+    }
+
+    /**
+     * Get the shard to run the task on.
+     */
+    public function getShard(): ?int
+    {
+        return $this->shard;
     }
 
     /**
