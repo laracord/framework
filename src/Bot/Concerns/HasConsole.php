@@ -5,7 +5,9 @@ namespace Laracord\Bot\Concerns;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Laracord\Console\Console;
+use Laracord\Console\Prompts\ExitPrompt;
 use Laracord\Console\Prompts\Prompt;
+use Laracord\Console\Prompts\RestartPrompt;
 use Laracord\Logging\ConsoleHandler;
 use Psr\Log\LoggerInterface;
 
@@ -44,7 +46,11 @@ trait HasConsole
 
         $this->console = $this->app->make(Console::class);
 
-        foreach ($this->getPrompts() as $prompt) {
+        $prompts = $this->shardManager
+            ? Arr::only($this->getPrompts(), [ExitPrompt::class, RestartPrompt::class])
+            : $this->getPrompts();
+
+        foreach ($prompts as $prompt) {
             $this->console->addCommand($prompt);
         }
     }
@@ -112,7 +118,7 @@ trait HasConsole
      */
     public function showInvite(bool $force = false): self
     {
-        if (! $force && (! $this->showInvite || $this->discord->guilds->count() > 0)) {
+        if (! $force && (! $this->showInvite || $this->isShard() || $this->discord->guilds->count() > 0)) {
             return $this;
         }
 

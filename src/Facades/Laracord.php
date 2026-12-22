@@ -71,9 +71,12 @@ use Illuminate\Support\Facades\Facade;
  * @method static string getToken() Get the bot token
  * @method static ?int getIntents() Get the bot intents
  * @method static self setShard(int $id, int $count) Set the bot shard ID
+ * @method static self withShards(int|string $count = 'auto', array $options = []) Run the bot using multiple shards
  * @method static bool isShard() Determine if the bot is a shard
+ * @method static bool isFirstShard() Determine if the bot is the first shard or is not a shard
  * @method static ?int getShardId() Get the bot shard ID
  * @method static ?int getShardCount() Get the bot shard count
+ * @method static \Laracord\Sharding\ShardClient shards() Get the shard client
  * @method static array getOptions() Get the bot options
  * @method static array getAdmins() Get the Discord admins
  * @method static bool isAdmin(\Discord\Parts\User\User|string $user) Determine if the Discord user is an admin

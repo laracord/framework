@@ -21,6 +21,7 @@ class Logger implements LoggerInterface
         'received heartbeat',
         'http not checking',
         'resetting payload count',
+        'sharding support development',
     ];
 
     /**

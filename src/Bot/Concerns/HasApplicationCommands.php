@@ -31,7 +31,9 @@ trait HasApplicationCommands
     {
         $existing = [];
 
-        $existing[] = $this->discord->application->commands->freshen(['with_localizations' => 'true']);
+        if ($this->isFirstShard()) {
+            $existing[] = $this->discord->application->commands->freshen(['with_localizations' => 'true']);
+        }
 
         foreach ($this->discord->guilds as $guild) {
             $existing[] = $guild->commands->freshen(['with_localizations' => 'true'])->catch(function (Throwable $e) use ($guild) {
@@ -83,10 +85,14 @@ trait HasApplicationCommands
                 ]];
             });
 
-        $created = $registered->reject(fn ($command, $name) => $existing->has($name))->filter();
-        $deleted = $existing->reject(fn ($command, $name) => $registered->has($name))->filter();
+        $managed = $registered->filter(
+            fn ($command) => $this->shards()->idFor($command['state']->getGuild() ?? '0') === $this->shards()->id()
+        );
 
-        $updated = $registered
+        $created = $managed->reject(fn ($command, $name) => $existing->has($name))->filter();
+        $deleted = $existing->reject(fn ($command, $name) => $managed->has($name))->filter();
+
+        $updated = $managed
             ->filter(fn ($command, $name) => $existing->has($name)
                 && $this->hasApplicationCommandChanged($existing->get($name), $command['attributes'])
             )

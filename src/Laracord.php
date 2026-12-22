@@ -30,6 +30,7 @@ class Laracord
         Concerns\HasLogger,
         Concerns\HasLoop,
         Concerns\HasPlugins,
+        Concerns\HasShards,
         Concerns\HasSlashCommands,
         Concerns\HasTasks,
         Concerns\HasUserModel;
@@ -69,6 +70,12 @@ class Laracord
         $this->registerSignalHandlers();
 
         try {
+            if ($this->shardManager) {
+                $this->shardManager->boot();
+
+                return;
+            }
+
             $this->handleBoot();
 
             $this->discord->run();
@@ -86,6 +93,8 @@ class Laracord
     {
         $this->registerDiscord();
 
+        $this->shards()->connect();
+
         $this->callHook(Hook::BEFORE_BOOT);
 
         $this->discord->on('init', function () {
@@ -100,6 +109,8 @@ class Laracord
 
             rescue(fn () => $this->callHook(Hook::AFTER_BOOT));
 
+            $this->shards()->ready();
+
             $this->getLoop()->addTimer(1, fn () => rescue(function () {
                 $status = $this
                     ->getStatus()
@@ -110,13 +121,11 @@ class Laracord
                     ->replaceLast(', ', ', and ')
                     ->whenNotEmpty(fn ($status) => $status->prepend(' with '));
 
-                $name = "<fg=blue>{$this->getName()}</>";
+                $this->logger->info("Successfully booted <fg=blue>{$this->getName()}</>{$status}.");
 
-                if ($this->isShard()) {
-                    $name .= " <fg=gray>(Shard {$this->getShardId()})</>";
+                if (! $this->isFirstShard()) {
+                    return;
                 }
-
-                $this->logger->info("Successfully booted {$name}{$status}.");
 
                 $this
                     ->showCommands()
@@ -132,6 +141,18 @@ class Laracord
      */
     public function shutdown(int $code = 0): void
     {
+        if ($this->shardManager) {
+            $this->shardManager->shutdown($code);
+
+            return;
+        }
+
+        if ($this->shards()->isManaged()) {
+            $this->shards()->shutdown($code);
+
+            return;
+        }
+
         rescue(fn () => $this->callHook(Hook::BEFORE_SHUTDOWN));
         rescue(fn () => $this->httpServer?->shutdown());
         rescue(fn () => $this->discord?->close(closeLoop: false));
@@ -148,6 +169,18 @@ class Laracord
      */
     public function restart(): void
     {
+        if ($this->shardManager) {
+            $this->shardManager->restart();
+
+            return;
+        }
+
+        if ($this->shards()->isManaged()) {
+            $this->shards()->restart();
+
+            return;
+        }
+
         $this->logger->info("<fg=blue>{$this->getName()}</> is restarting.");
 
         $this->callHook(Hook::BEFORE_RESTART);
@@ -180,7 +213,7 @@ class Laracord
             'event' => count($this->events),
             'task' => count($this->tasks),
             'interaction' => count($this->interactions),
-            'route' => $this->getRoutes()->count(),
+            'route' => $this->isFirstShard() ? $this->getRoutes()->count() : 0,
         ])->filter()->mapWithKeys(fn ($count, $type) => [Str::plural($type, $count) => $count]);
     }
 

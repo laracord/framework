@@ -11,6 +11,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Foundation\Console\ClosureCommand;
 use InvalidArgumentException;
 use Laracord\Console\Concerns\WithLog;
+use Laracord\Sharding\ShardException;
 use React\Stream\DuplexStreamInterface;
 use React\Stream\WritableStreamInterface;
 use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleException;
@@ -47,6 +48,11 @@ class Console
      * The resolved commands.
      */
     protected array $resolvedCommands = [];
+
+    /**
+     * The callback used to handle the commands that are not registered.
+     */
+    protected ?Closure $fallback = null;
 
     /**
      * Initialize the console instance.
@@ -89,11 +95,17 @@ class Console
             return;
         }
 
-        [$command, $input] = explode(' ', $command, 2) + [1 => ''];
+        [$name, $input] = explode(' ', $command, 2) + [1 => ''];
+
+        if ($this->fallback && ! $this->hasCommand($name)) {
+            ($this->fallback)($command);
+
+            return;
+        }
 
         try {
-            $this->resolveCommand($command)->run(new StringInput($input), $this->output);
-        } catch (InvalidArgumentException|ConsoleException $e) {
+            $this->resolveCommand($name)->run(new StringInput($input), $this->output);
+        } catch (InvalidArgumentException|ConsoleException|ShardException $e) {
             logger()->error($e->getMessage());
         } catch (Throwable $e) {
             report($e);
@@ -154,6 +166,22 @@ class Console
         foreach ($aliases as $alias) {
             $this->aliases[$alias] = $name;
         }
+    }
+
+    /**
+     * Handle the commands that are not registered using the given callback.
+     */
+    public function fallback(Closure $callback): void
+    {
+        $this->fallback = $callback;
+    }
+
+    /**
+     * Determine if the command is registered.
+     */
+    public function hasCommand(string $command): bool
+    {
+        return isset($this->commands[$command]) || isset($this->aliases[$command]);
     }
 
     /**

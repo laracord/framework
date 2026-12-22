@@ -18,6 +18,7 @@ use Laracord\Console\Commands;
 use Laracord\Console\Console;
 use Laracord\Console\Prompts;
 use Laracord\Discord\Message;
+use Laracord\Sharding\ShardClient;
 use React\EventLoop\Loop;
 use React\EventLoop\LoopInterface;
 use React\Stream\CompositeStream;
@@ -66,6 +67,8 @@ abstract class LaracordServiceProvider extends ServiceProvider
 
             return $this->bot($bot);
         }));
+
+        $this->app->singleton(ShardClient::class);
 
         $this->app->alias(Laracord::class, 'bot');
         $this->app->alias(Message::class, 'bot.message');

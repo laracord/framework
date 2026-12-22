@@ -45,6 +45,7 @@ trait WithLog
             'fgColor' => 'white',
             'title' => $level,
             'timestamp' => $timestamp ? now()->format($timestamp) : null,
+            'shard' => $context['shard'] ?? null,
         ];
 
         with(new Log($this->output))->render($config, $this->interpolate($level, $message, $context));

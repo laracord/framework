@@ -25,17 +25,15 @@ trait HasLoop
 
         $loop = $this->getLoop();
 
-        $loop->addSignal(SIGINT, function () {
-            $this->getLogger()->info('Received shutdown signal (SIGINT).');
+        foreach (['SIGINT' => SIGINT, 'SIGTERM' => SIGTERM] as $name => $signal) {
+            $loop->addSignal($signal, function () use ($name) {
+                if (! $this->shards()->isManaged()) {
+                    $this->getLogger()->info("Received shutdown signal ({$name}).");
+                }
 
-            $this->shutdown();
-        });
-
-        $loop->addSignal(SIGTERM, function () {
-            $this->getLogger()->info('Received shutdown signal (SIGTERM).');
-
-            $this->shutdown();
-        });
+                $this->shutdown();
+            });
+        }
     }
 
     /**

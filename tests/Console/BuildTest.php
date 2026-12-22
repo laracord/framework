@@ -3,13 +3,17 @@
 namespace Laracord\Tests\Console;
 
 use Illuminate\Filesystem\Filesystem;
+use Laracord\Tests\Concerns\InteractsWithShards;
 use Phar;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
 use RecursiveIteratorIterator;
 use Symfony\Component\Process\Process;
 
 class BuildTest extends TestCase
 {
+    use InteractsWithShards;
+
     /**
      * The application path.
      */
@@ -193,6 +197,7 @@ class BuildTest extends TestCase
             'app/Console/Commands/ScheduledCommand.php',
             'app/Providers/BotServiceProvider.php',
             'bootstrap/app.php',
+            'bootstrap/providers.php',
             'composer.json',
             'config/example.php',
             'config/nested/example.php',
@@ -217,5 +222,17 @@ class BuildTest extends TestCase
         $this->assertStringContainsString('/**', implode($source));
         $this->assertStringNotContainsString('/**', implode($built));
         $this->assertSame(count($source), count($built));
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    public function test_the_build_can_be_sharded(): void
+    {
+        $this->startShards(static::$buildPath, 2);
+
+        $this->assertSame(11, $this->get('members'));
+
+        $this->process->signal(SIGTERM);
+
+        $this->assertSame(0, $this->process->wait());
     }
 }

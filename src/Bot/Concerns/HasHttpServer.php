@@ -149,7 +149,7 @@ trait HasHttpServer
      */
     public function isHttpEnabled(): bool
     {
-        return $this->httpEnabled && $this->getHttpAddress();
+        return $this->httpEnabled && $this->isFirstShard() && $this->getHttpAddress();
     }
 
     /**

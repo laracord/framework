@@ -116,4 +116,12 @@ class BootTest extends TestCase
 
         await($this->bot()->async(fn () => throw new TypeError));
     }
+
+    public function test_only_the_first_shard_starts_the_http_server(): void
+    {
+        config(['discord.http' => ':8080']);
+
+        $this->assertTrue($this->bot()->setShard(0, 2)->isHttpEnabled());
+        $this->assertFalse($this->bot()->setShard(1, 2)->isHttpEnabled());
+    }
 }

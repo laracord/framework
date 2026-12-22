@@ -25,16 +25,6 @@ trait HasDiscord
     protected string $token = '';
 
     /**
-     * The Discord shard ID.
-     */
-    protected ?int $shardId = null;
-
-    /**
-     * The Discord shard count.
-     */
-    protected ?int $shardCount = null;
-
-    /**
      * The Discord bot intents.
      */
     protected ?int $intents = null;
@@ -117,41 +107,6 @@ trait HasDiscord
         }
 
         return $this->intents = config('discord.intents', Intents::getDefaultIntents());
-    }
-
-    /**
-     * Set the bot shard ID.
-     */
-    public function setShard(int $id, int $count): self
-    {
-        $this->shardId = $id;
-        $this->shardCount = $count;
-
-        return $this;
-    }
-
-    /**
-     * Determine if the bot is a shard.
-     */
-    public function isShard(): bool
-    {
-        return filled($this->shardId) && filled($this->shardCount);
-    }
-
-    /**
-     * Get the current shard ID.
-     */
-    public function getShardId(): ?int
-    {
-        return $this->shardId;
-    }
-
-    /**
-     * Get the shard count.
-     */
-    public function getShardCount(): ?int
-    {
-        return $this->shardCount;
     }
 
     /**

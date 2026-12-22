@@ -18,6 +18,7 @@
     "laravel/sanctum": "^4.0",
     "nunomaduro/collision": "^8.6",
     "react/async": "^4.2",
+    "react/child-process": "^0.6.7",
     "react/filesystem": "0.2.x-dev",
     "react/http": "^1.9",
     "react/promise": "^3.0",

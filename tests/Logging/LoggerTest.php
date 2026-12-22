@@ -58,4 +58,11 @@ class LoggerTest extends TestCase
         $this->assertStringContainsString('Before', $output);
         $this->assertStringNotContainsString('After', $output);
     }
+
+    public function test_messages_contain_their_shard(): void
+    {
+        Logger::make()->info('Hello', ['shard' => 0]);
+
+        $this->assertMatchesRegularExpression('/\[Shard 0\]\s+INFO\s+Hello/', $this->output->fetch());
+    }
 }
