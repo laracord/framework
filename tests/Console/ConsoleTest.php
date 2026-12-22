@@ -2,6 +2,7 @@
 
 namespace Laracord\Tests\Console;
 
+use Illuminate\Foundation\Application;
 use Laracord\Console\Console;
 use Laracord\Laracord;
 use Laracord\Tests\Fixtures\Commands\ExplodingCommand;
@@ -39,6 +40,7 @@ class ConsoleTest extends TestCase
             'help' => ['help', 'Show the available commands.'],
             'alias' => ['?', 'Show the available commands.'],
             'status' => ['status', 'Laracord (1)'],
+            'version' => ['version', 'Laravel: '.Application::VERSION],
             'invite' => ['invite', 'https://discord.com/oauth2/authorize?client_id=1'],
             'unknown prompt' => ['nope', 'Command not found: nope'],
             'unknown option' => ['help --nope', 'The "--nope" option does not exist.'],

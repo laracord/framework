@@ -240,6 +240,7 @@ abstract class LaracordServiceProvider extends ServiceProvider
             Prompts\InvitePrompt::class,
             Prompts\RestartPrompt::class,
             Prompts\StatusPrompt::class,
+            Prompts\VersionPrompt::class,
             Prompts\ClearPrompt::class,
         ]);
 
