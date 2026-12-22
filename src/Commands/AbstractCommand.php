@@ -207,16 +207,16 @@ abstract class AbstractCommand
         $key = "{$user->id}.{$suffix}";
 
         if (! isset($this->cooldowns[$key])) {
-            $this->cooldowns[$key] = time();
+            $this->cooldowns[$key] = now()->timestamp;
 
             return false;
         }
 
-        if (time() - $this->cooldowns[$key] < $this->cooldown) {
+        if (now()->timestamp - $this->cooldowns[$key] < $this->cooldown) {
             return true;
         }
 
-        $this->cooldowns[$key] = time();
+        $this->cooldowns[$key] = now()->timestamp;
 
         return false;
     }

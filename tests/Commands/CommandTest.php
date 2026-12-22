@@ -196,6 +196,11 @@ class CommandTest extends TestCase
         $this->asUser('3')->say('!echo three');
 
         $this->assertSame([['one'], ['three']], $command->handled);
+
+        $this->travel(60)->seconds();
+        $this->say('!echo four');
+
+        $this->assertSame(['four'], last($command->handled));
     }
 
     public function test_commands_can_be_stopped_by_middleware(): void
