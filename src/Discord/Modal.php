@@ -3,16 +3,28 @@
 namespace Laracord\Discord;
 
 use Discord\Builders\Components\ActionRow;
+use Discord\Builders\Components\Checkbox;
+use Discord\Builders\Components\CheckboxGroup;
+use Discord\Builders\Components\ColorPicker;
+use Discord\Builders\Components\FileUpload;
+use Discord\Builders\Components\Group;
+use Discord\Builders\Components\GroupOption;
 use Discord\Builders\Components\Interactive;
 use Discord\Builders\Components\Label;
+use Discord\Builders\Components\RadioGroup;
+use Discord\Builders\Components\TextDisplay;
 use Discord\Builders\Components\TextInput;
 use Discord\Parts\Interactions\Interaction;
 use Exception;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Laracord\Discord\Concerns\BuildsSelects;
 use React\Promise\PromiseInterface;
 
 class Modal
 {
+    use BuildsSelects;
+
     /**
      * The interaction instance.
      */
@@ -98,6 +110,16 @@ class Modal
     }
 
     /**
+     * Add text content to the modal.
+     */
+    public function content(string $content): self
+    {
+        $this->components[] = TextDisplay::new($content);
+
+        return $this;
+    }
+
+    /**
      * Add a text input component to the modal.
      */
     public function text(
@@ -107,16 +129,16 @@ class Modal
         ?int $maxLength = null,
         ?string $placeholder = null,
         ?string $value = null,
-        bool $required = false
+        bool $required = false,
+        ?string $description = null
     ): self {
         $input = TextInput::new(style: TextInput::STYLE_SHORT)
             ->setMinLength($minLength)
             ->setMaxLength($maxLength)
             ->setPlaceholder($placeholder)
-            ->setValue($value)
-            ->setRequired($required);
+            ->setValue($value);
 
-        return $this->addInput($label, $input, $key);
+        return $this->addInput($label, $input, $key, $description, ['required' => $required]);
     }
 
     /**
@@ -129,28 +151,141 @@ class Modal
         ?int $maxLength = null,
         ?string $placeholder = null,
         ?string $value = null,
-        bool $required = false
+        bool $required = false,
+        ?string $description = null
     ): self {
         $input = TextInput::new(style: TextInput::STYLE_PARAGRAPH)
             ->setMinLength($minLength)
             ->setMaxLength($maxLength)
             ->setPlaceholder($placeholder)
-            ->setValue($value)
-            ->setRequired($required);
+            ->setValue($value);
 
-        return $this->addInput($label, $input, $key);
+        return $this->addInput($label, $input, $key, $description, ['required' => $required]);
+    }
+
+    /**
+     * Add a select menu to the modal.
+     */
+    public function select(
+        string $label,
+        array $items = [],
+        ?string $key = null,
+        ?string $placeholder = null,
+        int $minValues = 1,
+        int $maxValues = 1,
+        ?string $type = null,
+        ?array $defaults = null,
+        bool $required = false,
+        ?string $description = null
+    ): self {
+        $select = $this->buildSelect($items, $placeholder, $minValues, $maxValues, $type, $defaults);
+
+        return $this->addInput($label, $select, $key, $description, ['required' => $required]);
+    }
+
+    /**
+     * Add a radio group to the modal.
+     */
+    public function radio(
+        string $label,
+        array $items,
+        ?string $key = null,
+        string|int|null $default = null,
+        bool $required = false,
+        ?string $description = null
+    ): self {
+        $group = $this->buildGroup(RadioGroup::new(), $items, [$default]);
+
+        return $this->addInput($label, $group, $key, $description, ['required' => $required]);
+    }
+
+    /**
+     * Add a checkbox group to the modal.
+     */
+    public function checkboxes(
+        string $label,
+        array $items,
+        ?string $key = null,
+        ?int $minValues = null,
+        ?int $maxValues = null,
+        array $defaults = [],
+        bool $required = false,
+        ?string $description = null
+    ): self {
+        $group = $this->buildGroup(CheckboxGroup::new(), $items, $defaults)
+            ->setMinValues($minValues)
+            ->setMaxValues($maxValues);
+
+        return $this->addInput($label, $group, $key, $description, ['required' => $required]);
+    }
+
+    /**
+     * Add a checkbox to the modal.
+     */
+    public function checkbox(string $label, ?string $key = null, bool $checked = false, ?string $description = null): self
+    {
+        return $this->addInput($label, Checkbox::new(), $key, $description, ['default' => $checked]);
+    }
+
+    /**
+     * Add a file upload to the modal.
+     */
+    public function upload(
+        string $label,
+        ?string $key = null,
+        int $minValues = 1,
+        int $maxValues = 1,
+        ?array $types = null,
+        bool $required = false,
+        ?string $description = null
+    ): self {
+        $upload = FileUpload::new()
+            ->setMinValues($minValues)
+            ->setMaxValues($maxValues)
+            ->setFileTypes($types);
+
+        return $this->addInput($label, $upload, $key, $description, ['required' => $required]);
+    }
+
+    /**
+     * Add a color picker to the modal.
+     */
+    public function color(
+        string $label,
+        ?string $key = null,
+        string|int|null $default = null,
+        bool $required = false,
+        ?string $description = null
+    ): self {
+        return $this->addInput($label, ColorPicker::new(default: $default), $key, $description, ['required' => $required]);
     }
 
     /**
      * Add a labeled input to the modal.
      */
-    protected function addInput(string $label, Interactive $input, ?string $key): self
+    protected function addInput(string $label, Interactive $input, ?string $key, ?string $description, array $attributes): self
     {
         $input->setCustomId($key ?? Str::camel($label));
 
-        $this->components[] = Label::new($label, $input);
+        $this->components[] = Label::new($label, [...$input->jsonSerialize(), ...$attributes], $description);
 
         return $this;
+    }
+
+    /**
+     * Add the options to a radio or checkbox group.
+     */
+    protected function buildGroup(Group $group, array $items, array $defaults): Group
+    {
+        foreach ($this->parseOptions($items, $defaults) as $option) {
+            $group->addOption(
+                (new GroupOption($option['value'], $option['label']))
+                    ->setDescription($option['description'])
+                    ->setDefault($option['default'])
+            );
+        }
+
+        return $group;
     }
 
     /**
@@ -168,8 +303,25 @@ class Modal
             $this->getTitle(),
             $this->getId() ?? Str::camel($this->getTitle()),
             $this->getComponents(),
-            $this->getSubmit()
+            $this->submit
+                ? fn (Interaction $interaction, $components) => ($this->submit)($interaction, $components, $this->getValues($interaction))
+                : null
         );
+    }
+
+    /**
+     * Retrieve the submitted values.
+     */
+    protected function getValues(Interaction $interaction): Collection
+    {
+        $data = json_decode(json_encode($interaction->getRawAttributes()['data']), true);
+
+        return collect($data['components'] ?? [])
+            ->map(fn (array $component) => $component['component'] ?? $component['components'][0] ?? [])
+            ->filter(fn (array $component) => isset($component['custom_id']))
+            ->mapWithKeys(fn (array $component) => [
+                $component['custom_id'] => $component['values'] ?? $component['value'] ?? null,
+            ]);
     }
 
     /**
