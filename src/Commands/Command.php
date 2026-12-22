@@ -41,17 +41,34 @@ abstract class Command extends AbstractCommand implements CommandContract
             return;
         }
 
-        if (! $this->isAdminCommand()) {
-            $this->processMiddleware($message, $args);
+        $response = $this->resolveAuthorization($message->author, [
+            'message' => $message,
+            'args' => $args,
+        ]);
 
-            return;
-        }
+        if ($response->denied()) {
+            $this->replyDenied($message, $response->message());
 
-        if ($this->isAdminCommand() && ! $this->isAdmin($message->author)) {
             return;
         }
 
         $this->processMiddleware($message, $args);
+    }
+
+    /**
+     * Reply with the reason that the user was denied.
+     */
+    protected function replyDenied(Message $message, ?string $reason): void
+    {
+        if (blank($reason)) {
+            return;
+        }
+
+        $this
+            ->message($reason)
+            ->title('Permission Denied')
+            ->error()
+            ->reply($message);
     }
 
     /**

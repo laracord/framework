@@ -58,6 +58,24 @@ abstract class ApplicationCommand extends AbstractCommand
     }
 
     /**
+     * Reply with the reason that the user was denied.
+     */
+    protected function replyDenied(Interaction $interaction, ?string $reason): void
+    {
+        if (blank($reason)) {
+            $this->handleDenied($interaction);
+
+            return;
+        }
+
+        $this
+            ->message($reason)
+            ->title('Permission Denied')
+            ->error()
+            ->reply($interaction, ephemeral: true);
+    }
+
+    /**
      * Handle the denied command.
      */
     public function handleDenied(Interaction $interaction): void

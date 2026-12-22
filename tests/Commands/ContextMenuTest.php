@@ -2,6 +2,9 @@
 
 namespace Laracord\Tests\Commands;
 
+use Discord\Parts\Interactions\Interaction;
+use Discord\Parts\User\User;
+use Illuminate\Auth\Access\Response;
 use Laracord\Laracord;
 use Laracord\Tests\Fixtures\Menus\ShowAvatar;
 use Laracord\Tests\TestCase;
@@ -49,6 +52,41 @@ class ContextMenuTest extends TestCase
         $this->menu('Show Avatar', '9');
 
         $this->assertSame(['9'], $menu->handled);
+    }
+
+    public function test_menus_can_authorize_their_users(): void
+    {
+        $menu = new class extends ShowAvatar
+        {
+            public function authorize(Interaction $interaction, User $target): bool
+            {
+                return $interaction->user->id === $target->id;
+            }
+        };
+
+        $this->boot(fn (Laracord $bot) => $bot->registerContextMenu($menu));
+
+        $this->menu('Show Avatar', '9')->assertMessageSent('Permission Denied', ephemeral: true);
+        $this->asUser('9')->menu('Show Avatar', '9');
+
+        $this->assertSame(['9'], $menu->handled);
+    }
+
+    public function test_menus_can_explain_why_a_user_is_denied(): void
+    {
+        $menu = new class extends ShowAvatar
+        {
+            public function authorize(): Response
+            {
+                return Response::deny('You need the Moderator role.');
+            }
+        };
+
+        $this->boot(fn (Laracord $bot) => $bot->registerContextMenu($menu));
+
+        $this->menu('Show Avatar', '9')->assertMessageSent('You need the Moderator role.', ephemeral: true);
+
+        $this->assertSame([], $menu->handled);
     }
 
     public function test_menus_can_have_interaction_routes(): void

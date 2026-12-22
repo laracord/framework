@@ -3,6 +3,8 @@
 namespace Laracord\Tests\Commands;
 
 use Discord\Parts\Interactions\Command\Option;
+use Discord\Parts\Interactions\Interaction;
+use Illuminate\Auth\Access\Response;
 use Laracord\Commands\SlashCommand;
 use Laracord\Laracord;
 use Laracord\Tests\Fixtures\BlockMiddleware;
@@ -102,5 +104,43 @@ class SlashCommandTest extends TestCase
         $this->slash('greet', ['who' => 'Alice']);
 
         $this->assertCount(1, $command->handled);
+    }
+
+    public function test_commands_can_authorize_their_users(): void
+    {
+        $command = new class extends GreetCommand
+        {
+            public function authorize(Interaction $interaction): bool
+            {
+                return $interaction->member->permissions->kick_members && $this->value('who') === 'Alice';
+            }
+        };
+
+        $this->boot(fn (Laracord $bot) => $bot->registerSlashCommand($command));
+
+        $this->slash('greet', ['who' => 'Alice'])->assertMessageSent('Permission Denied', ephemeral: true);
+
+        $this->asUser('5', ['permissions' => '2'])
+            ->slash('greet', ['who' => 'Alice'])
+            ->slash('greet', ['who' => 'Bob']);
+
+        $this->assertSame([['who' => 'Alice']], $command->handled);
+    }
+
+    public function test_commands_can_explain_why_a_user_is_denied(): void
+    {
+        $command = new class extends GreetCommand
+        {
+            public function authorize(): Response
+            {
+                return Response::deny('You need the Moderator role.');
+            }
+        };
+
+        $this->boot(fn (Laracord $bot) => $bot->registerSlashCommand($command));
+
+        $this->slash('greet', ['who' => 'Alice'])->assertMessageSent('You need the Moderator role.', ephemeral: true);
+
+        $this->assertSame([], $command->handled);
     }
 }

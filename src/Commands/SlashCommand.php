@@ -84,25 +84,13 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     public function maybeHandle(Interaction $interaction): void
     {
-        if (! $this->isAdminCommand()) {
-            $this->parseOptions($interaction);
-
-            $this->processMiddleware($interaction);
-
-            $this->clearOptions();
-
-            return;
-        }
-
-        if ($this->isAdminCommand() && ! $this->isAdmin($interaction->user)) {
-            $this->handleDenied($interaction);
-
-            return;
-        }
-
         $this->parseOptions($interaction);
 
-        $this->processMiddleware($interaction);
+        $response = $this->resolveAuthorization($interaction->user, ['interaction' => $interaction]);
+
+        $response->allowed()
+            ? $this->processMiddleware($interaction)
+            : $this->replyDenied($interaction, $response->message());
 
         $this->clearOptions();
     }

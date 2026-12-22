@@ -5,6 +5,7 @@ namespace Laracord\Commands;
 use Discord\Parts\Guild\Guild;
 use Discord\Parts\Interactions\Command\Command;
 use Discord\Parts\User\User;
+use Illuminate\Auth\Access\Response;
 use Laracord\Concerns\HasHandler;
 use Laracord\Discord\Concerns\HasModal;
 use Laracord\Discord\Message;
@@ -123,6 +124,30 @@ abstract class AbstractCommand
     public function isAdmin(User|string $user): bool
     {
         return $this->bot()->isAdmin($user);
+    }
+
+    /**
+     * Determine if the user is authorized to use the command.
+     */
+    protected function resolveAuthorization(User $user, array $parameters): Response
+    {
+        if ($this->isAdminCommand() && ! $this->isAdmin($user)) {
+            return Response::deny();
+        }
+
+        if (! method_exists($this, 'authorize')) {
+            return Response::allow();
+        }
+
+        $response = $this->bot()->app->call([$this, 'authorize'], $parameters);
+
+        if ($response instanceof Response) {
+            return $response;
+        }
+
+        return $response
+            ? Response::allow()
+            : Response::deny();
     }
 
     /**

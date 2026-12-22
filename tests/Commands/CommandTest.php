@@ -2,7 +2,9 @@
 
 namespace Laracord\Tests\Commands;
 
+use Discord\Parts\Channel\Message;
 use Error;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Exceptions;
 use Laracord\Commands\Middleware\ThrottleCommands;
 use Laracord\Laracord;
@@ -147,6 +149,41 @@ class CommandTest extends TestCase
         $this->asUser('5')->say('!echo admin');
 
         $this->assertSame([['admin']], $command->handled);
+    }
+
+    public function test_commands_can_authorize_their_users(): void
+    {
+        $command = new class extends EchoCommand
+        {
+            public function authorize(Message $message, array $args): bool
+            {
+                return $message->author->id === '5' && $args === ['hello'];
+            }
+        };
+
+        $this->boot(fn (Laracord $bot) => $bot->registerCommand($command));
+
+        $this->say('!echo hello');
+        $this->asUser('5')->say('!echo hello')->say('!echo goodbye');
+
+        $this->assertSame([['hello']], $command->handled);
+    }
+
+    public function test_commands_can_explain_why_a_user_is_denied(): void
+    {
+        $command = new class extends EchoCommand
+        {
+            public function authorize(): Response
+            {
+                return Response::deny('You need the Moderator role.');
+            }
+        };
+
+        $this->boot(fn (Laracord $bot) => $bot->registerCommand($command));
+
+        $this->say('!echo hello')->assertMessageSent('You need the Moderator role.');
+
+        $this->assertSame([], $command->handled);
     }
 
     public function test_admins_can_be_found_by_id(): void
