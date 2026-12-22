@@ -1,0 +1,18 @@
+#!/usr/bin/env php
+<?php
+
+use Illuminate\Contracts\Console\Kernel;
+use Symfony\Component\Console\Input\ArgvInput;
+use Symfony\Component\Console\Output\ConsoleOutput;
+
+require __DIR__.'/vendor/autoload.php';
+
+spl_autoload_register(function (string $class) {
+    if (is_file($path = __DIR__.'/'.str_replace(['App\\', '\\'], ['app/', '/'], $class).'.php')) {
+        require $path;
+    }
+});
+
+$app = require __DIR__.'/bootstrap/app.php';
+
+exit($app->make(Kernel::class)->handle(new ArgvInput, new ConsoleOutput));

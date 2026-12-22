@@ -5,22 +5,16 @@ namespace Laracord\Http\Middleware;
 use Closure;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Facade;
 
 class FlushState
 {
     /**
-     * The application instance.
-     */
-    protected Application $app;
-
-    /**
      * Create a new middleware instance.
-     *
-     * @return void
      */
-    public function __construct(Application $app)
+    public function __construct(protected Application $app)
     {
-        $this->app = $app;
+        //
     }
 
     /**
@@ -28,6 +22,15 @@ class FlushState
      */
     public function handle(Request $request, Closure $next)
     {
+        $this->app->forgetScopedInstances();
+
+        Facade::clearResolvedInstances();
+
+        if ($this->app->resolved('auth')) {
+            $this->app->make('auth')->forgetGuards();
+            $this->app->forgetInstance('auth.driver');
+        }
+
         if ($this->app->resolved('cookie')) {
             $this->app->make('cookie')->flushQueuedCookies();
         }
@@ -39,6 +42,16 @@ class FlushState
             });
         }
 
-        return $next($request);
+        if ($this->app->resolved('livewire')) {
+            $this->app->make('livewire')->flushState();
+        }
+
+        $redirector = $this->app->make('redirect');
+
+        try {
+            return $next($request);
+        } finally {
+            $this->app->instance('redirect', $redirector);
+        }
     }
 }

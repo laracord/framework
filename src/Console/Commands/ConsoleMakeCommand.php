@@ -9,7 +9,10 @@ class ConsoleMakeCommand extends FoundationConsoleMakeCommand
     /**
      * {@inheritdoc}
      */
-    protected $name = 'make:console-command';
+    protected $signature = 'make:console-command
+                            {name : The name of the console command}
+                            {--f|force : Create the class even if the console command already exists}
+                            {--command= : The terminal command that will be used to invoke the class}';
 
     /**
      * {@inheritdoc}

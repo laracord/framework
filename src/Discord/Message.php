@@ -3,18 +3,12 @@
 namespace Laracord\Discord;
 
 use Discord\Builders\Components\ActionRow;
-use Discord\Builders\Components\Button;
-use Discord\Builders\Components\ChannelSelect;
-use Discord\Builders\Components\MentionableSelect;
-use Discord\Builders\Components\Option;
-use Discord\Builders\Components\RoleSelect;
-use Discord\Builders\Components\StringSelect;
-use Discord\Builders\Components\UserSelect;
 use Discord\Builders\MessageBuilder;
 use Discord\Http\Exceptions\NoPermissionsException;
 use Discord\Parts\Channel\Channel;
 use Discord\Parts\Channel\Message as ChannelMessage;
 use Discord\Parts\Channel\Poll\Poll;
+use Discord\Parts\Channel\Thread\Thread;
 use Discord\Parts\Channel\Webhook;
 use Discord\Parts\Guild\Sticker;
 use Discord\Parts\Interactions\Interaction;
@@ -26,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Laracord\Discord\Concerns\BuildsComponents;
 use Laracord\Laracord;
 use React\Promise\PromiseInterface;
 use Throwable;
@@ -34,6 +29,8 @@ use function React\Async\await;
 
 class Message
 {
+    use BuildsComponents;
+
     /**
      * The bot instance.
      */
@@ -42,7 +39,7 @@ class Message
     /**
      * The message channel.
      */
-    protected ?Channel $channel = null;
+    protected Channel|Thread|null $channel = null;
 
     /**
      * The message username.
@@ -155,11 +152,6 @@ class Message
     protected ?Poll $poll = null;
 
     /**
-     * The message attachments.
-     */
-    protected ?Collection $attachments = null;
-
-    /**
      * The message stickers.
      */
     protected array $stickers = [];
@@ -170,30 +162,27 @@ class Message
     protected string|bool $webhook = false;
 
     /**
+     * The webhook cache.
+     */
+    protected static array $webhookCache = [];
+
+    /**
      * The additional message embeds.
      */
     protected array $embeds = [];
 
     /**
-     * The default embed colors.
+     * The message sections.
      */
-    protected array $colors = [
-        'default' => 3066993,
-        'success' => 3066993,
-        'error' => 15158332,
-        'warning' => 15105570,
-        'info' => 3447003,
-    ];
+    protected array $sections = [];
 
     /**
-     * The interaction route prefix.
+     * The message flags.
      */
-    protected ?string $routePrefix = null;
+    protected int $flags = 0;
 
     /**
      * Create a new Discord message instance.
-     *
-     * @return void
      */
     public function __construct(?Laracord $bot)
     {
@@ -220,13 +209,35 @@ class Message
      */
     public function build(): MessageBuilder
     {
-        $message = MessageBuilder::new()
-            ->setUsername($this->username)
-            ->setAvatarUrl($this->getAttachment($this->avatarUrl))
+        return $this->buildUsing(MessageBuilder::new());
+    }
+
+    /**
+     * Build the message for an edit.
+     */
+    protected function buildEdit(): MessageBuilder
+    {
+        return $this->buildUsing(EditMessageBuilder::new());
+    }
+
+    /**
+     * Build the message using the given builder.
+     */
+    protected function buildUsing(MessageBuilder $message): MessageBuilder
+    {
+        $message
             ->setTts($this->tts)
             ->setContent($this->body)
             ->setStickers($this->stickers)
-            ->setComponents($this->getComponents());
+            ->setFlags($this->flags);
+
+        if (filled($this->username)) {
+            $message->setUsername($this->username);
+        }
+
+        if (filled($this->avatarUrl)) {
+            $message->setAvatarUrl($this->getAttachment($this->avatarUrl));
+        }
 
         if ($this->hasContent() || $this->hasFields()) {
             $message->addEmbed($this->getEmbed());
@@ -235,6 +246,12 @@ class Message
         if ($this->hasEmbeds()) {
             foreach ($this->embeds as $embed) {
                 $message->addEmbed($embed);
+            }
+        }
+
+        if ($this->hasComponents()) {
+            foreach ($this->components as $component) {
+                $message->addComponent($component);
             }
         }
 
@@ -260,7 +277,32 @@ class Message
             }
         }
 
+        if ($message->getFlags() & ChannelMessage::FLAG_IS_COMPONENTS_V2) {
+            $this->warnAboutUnsupportedContent();
+        }
+
         return $message;
+    }
+
+    /**
+     * Warn about content unsupported by v2 components.
+     */
+    protected function warnAboutUnsupportedContent(): void
+    {
+        $unsupported = array_keys(array_filter([
+            'body' => filled($this->body),
+            'embeds' => $this->hasContent() || $this->hasFields() || $this->hasEmbeds(),
+            'stickers' => filled($this->stickers),
+            'poll' => $this->hasPoll(),
+        ]));
+
+        if (! $unsupported) {
+            return;
+        }
+
+        $unsupported = implode(', ', $unsupported);
+
+        $this->bot->getLogger()->warning("Messages using v2 components cannot contain other content. The following will not be sent: <fg=yellow>{$unsupported}</>");
     }
 
     /**
@@ -285,10 +327,10 @@ class Message
     public function sendTo(mixed $user): ?PromiseInterface
     {
         if (is_numeric($user)) {
-            $member = $this->bot->discord()->users->get('id', $user);
+            $member = $this->findUser($user);
 
             if (! $member) {
-                $this->bot->console()->error("Could not find user <fg=red>{$user}</> to send message");
+                $this->bot->getLogger()->error("Could not find user <fg=red>{$user}</> to send message");
 
                 return null;
             }
@@ -301,7 +343,7 @@ class Message
         }
 
         if (! $user instanceof User) {
-            $this->bot->console()->error('You must provide a valid Discord user.');
+            $this->bot->getLogger()->error('You must provide a valid Discord user.');
 
             return null;
         }
@@ -314,45 +356,76 @@ class Message
      */
     protected function handleWebhook(): ?PromiseInterface
     {
+        $channel = $this->getWebhookChannel();
+
         try {
             /** @var WebhookRepository $webhooks */
-            $webhooks = await($this->getChannel()->webhooks->freshen());
+            $webhooks = static::$webhookCache[$channel->id] ??= await($channel->webhooks->freshen());
         } catch (NoPermissionsException) {
-            $this->bot->console()->error("\nMissing permission to fetch channel webhooks.");
-
-            return null;
-        }
-
-        if (! $webhooks) {
-            $this->bot->console()->error('Failed to fetch channel webhooks.');
+            $this->bot->getLogger()->error('Missing permission to fetch channel webhooks.');
 
             return null;
         }
 
         if ($this->webhook === true) {
-            $webhook = $webhooks->find(fn (Webhook $webhook) => $webhook->name === $this->bot->discord()->username);
+            $name = $this->bot->discord()->username;
 
-            if (! $webhook) {
-                return $webhooks->save(new Webhook($this->bot->discord(), [
-                    'name' => $this->bot->discord()->username,
-                ]))->then(
-                    fn (Webhook $webhook) => $webhook->execute($this->build()),
-                    fn () => $this->bot->console()->error('Failed to create message webhook.')
-                );
+            if ($webhook = $webhooks->find(fn (Webhook $webhook) => $webhook->name === $name && $webhook->token)) {
+                return $this->executeWebhook($webhook);
             }
 
-            return $webhook->execute($this->build());
+            return $webhooks
+                ->save($webhooks->create(['name' => $name]))
+                ->then($this->executeWebhook(...), function (Throwable $e) {
+                    $this->bot->getLogger()->error("Failed to create message webhook: {$e->getMessage()}");
+                });
         }
 
-        $webhook = $this->getChannel()->webhooks->get('url', $this->webhook);
+        $webhook = $webhooks->get('url', $this->webhook);
 
         if (! $webhook) {
-            $this->bot->console()->error("Could not find webhook <fg=red>{$this->webhook}</> on channel to send message.");
+            $this->bot->getLogger()->error("Could not find webhook <fg=red>{$this->webhook}</> on channel to send message.");
 
             return null;
         }
 
-        return $webhook->execute($this->build());
+        return $this->executeWebhook($webhook);
+    }
+
+    /**
+     * Flush the cached webhooks.
+     */
+    public static function flushWebhooks(): void
+    {
+        static::$webhookCache = [];
+    }
+
+    /**
+     * Execute the webhook.
+     */
+    protected function executeWebhook(Webhook $webhook): PromiseInterface
+    {
+        $message = $this->build();
+
+        return $webhook->execute($message, array_filter([
+            'with_components' => filled($message->getComponents()),
+            'thread_id' => $this->getChannel() instanceof Thread ? $this->getChannel()->id : null,
+        ]));
+    }
+
+    /**
+     * Retrieve the webhook channel.
+     */
+    protected function getWebhookChannel(): Channel
+    {
+        $channel = $this->getChannel();
+
+        if (! $channel instanceof Thread) {
+            return $channel;
+        }
+
+        return $this->bot->discord()->getChannel($channel->parent_id)
+            ?? throw new Exception('Could not find the parent channel of the thread.');
     }
 
     /**
@@ -383,10 +456,10 @@ class Message
     public function edit(Interaction|ChannelMessage $message): PromiseInterface
     {
         if ($message instanceof Interaction) {
-            return $message->updateMessage($this->build());
+            return $message->updateMessage($this->buildEdit());
         }
 
-        return $message->edit($this->build());
+        return $message->edit($this->buildEdit());
     }
 
     /**
@@ -466,7 +539,7 @@ class Message
     /**
      * Get the message channel.
      */
-    public function getChannel(): Channel
+    public function getChannel(): Channel|Thread
     {
         if (! $this->channel) {
             throw new Exception('You must provide a Discord channel.');
@@ -481,20 +554,68 @@ class Message
     public function channel(mixed $channel): self
     {
         if (is_numeric($channel)) {
-            $channel = $this->bot->discord()->getChannel($channel);
+            $channel = $this->findChannel($channel);
         }
 
         if ($channel instanceof ChannelMessage) {
             $channel = $channel->channel;
         }
 
-        if (! $channel instanceof Channel) {
+        if (! $channel instanceof Channel && ! $channel instanceof Thread) {
             throw new Exception('You must provide a valid Discord channel.');
         }
 
         $this->channel = $channel;
 
         return $this;
+    }
+
+    /**
+     * Find a user by their ID.
+     */
+    protected function findUser(string $id): ?User
+    {
+        $discord = $this->bot->discord();
+
+        if ($user = $discord->users->get('id', $id)) {
+            return $user;
+        }
+
+        return $this->bot->isShard()
+            ? new User($discord, ['id' => $id], true)
+            : null;
+    }
+
+    /**
+     * Find a channel or thread by its ID.
+     */
+    protected function findChannel(string $id): Channel|Thread|null
+    {
+        $discord = $this->bot->discord();
+
+        if ($channel = $discord->getChannel($id) ?? $this->findThread($id)) {
+            return $channel;
+        }
+
+        return $this->bot->isShard()
+            ? new Channel($discord, ['id' => $id, 'type' => Channel::TYPE_GUILD_TEXT], true)
+            : null;
+    }
+
+    /**
+     * Find a thread by its ID.
+     */
+    protected function findThread(string $id): ?Thread
+    {
+        foreach ($this->bot->discord()->guilds as $guild) {
+            foreach ($guild->channels as $channel) {
+                if ($thread = $channel->threads->get('id', $id)) {
+                    return $thread;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -612,7 +733,7 @@ class Message
     public function filePath(string $path, ?string $filename = null): self
     {
         if (! file_exists($path)) {
-            $this->bot->console()->error("File <fg=red>{$path}</> does not exist");
+            $this->bot->getLogger()->error("File <fg=red>{$path}</> does not exist");
 
             return $this;
         }
@@ -637,7 +758,7 @@ class Message
      */
     protected function getAttachments(): Collection
     {
-        return $this->attachments ??= collect($this->files)->mapWithKeys(fn ($file) => [
+        return collect($this->files)->mapWithKeys(fn ($file) => [
             $file['filename'] => "attachment://{$file['filename']}",
         ]);
     }
@@ -657,23 +778,9 @@ class Message
     /**
      * Set the message color.
      */
-    public function color(string $color): self
+    public function color(int|string $color): self
     {
-        $color = match ($color) {
-            'success' => $this->colors['success'],
-            'error' => $this->colors['error'],
-            'warning' => $this->colors['warning'],
-            'info' => $this->colors['info'],
-            default => $color,
-        };
-
-        if (str_starts_with($color, '#')) {
-            $color = hexdec(
-                Str::of($color)->replace('#', '')->limit(6, '')->toString()
-            );
-        }
-
-        $this->color = (string) $color;
+        $this->color = (string) $this->parseColor($color);
 
         return $this;
     }
@@ -887,9 +994,9 @@ class Message
     /**
      * Add a field to the message.
      */
-    public function field(string $name, mixed $value, bool $inline = true, bool $condition = false): self
+    public function field(string $name, mixed $value, bool $inline = true, bool $hidden = false): self
     {
-        if ($condition) {
+        if ($hidden) {
             return $this;
         }
 
@@ -905,9 +1012,9 @@ class Message
     /**
      * Add a code field to the message.
      */
-    public function codeField(string $name, string $value, string $language = 'php', bool $condition = false): self
+    public function codeField(string $name, string $value, string $language = 'php', bool $hidden = false): self
     {
-        if ($condition) {
+        if ($hidden) {
             return $this;
         }
 
@@ -956,72 +1063,26 @@ class Message
         int $maxValues = 1,
         ?string $type = null,
         ?string $route = null,
-        ?array $options = []
+        ?array $options = [],
+        ?array $defaults = null
     ): self {
         if ($hidden) {
             return $this;
         }
 
-        $select = match ($type) {
-            'channel' => ChannelSelect::new(),
-            'mentionable' => MentionableSelect::new(),
-            'role' => RoleSelect::new(),
-            'user' => UserSelect::new(),
-            default => StringSelect::new(),
-        };
-
-        $select = $select
-            ->setPlaceholder($placeholder)
-            ->setMinValues($minValues)
-            ->setMaxValues($maxValues)
-            ->setDisabled($disabled);
-
-        if ($id) {
-            $select = $select->setCustomId($id);
-        }
-
-        if ($route) {
-            $select = $this->getRoutePrefix()
-                ? $select->setCustomId("{$this->getRoutePrefix()}@{$route}")
-                : $select->setCustomId($route);
-        }
-
-        if ($listener) {
-            $select = $select->setListener($listener, $this->bot->discord());
-        }
-
-        if ($options) {
-            foreach ($options as $key => $option) {
-                $key = Str::of($key)->camel()->ucfirst()->start('set')->toString();
-
-                try {
-                    $select = $select->{$key}($option);
-                } catch (Throwable) {
-                    $this->bot->console()->error("Invalid select menu option <fg=red>{$key}</>");
-
-                    continue;
-                }
-            }
-        }
-
-        foreach ($items as $key => $value) {
-            if (! is_array($value)) {
-                $select->addOption(
-                    Option::new(is_int($key) ? $value : $key, $value)
-                );
-
-                continue;
-            }
-
-            $option = Option::new($value['label'] ?? $key, $value['value'] ?? $key)
-                ->setDescription($value['description'] ?? null)
-                ->setEmoji($value['emoji'] ?? null)
-                ->setDefault($value['default'] ?? false);
-
-            $select->addOption($option);
-        }
-
-        $this->selects[] = $select;
+        $this->selects[] = $this->createSelect(
+            $items,
+            $listener,
+            $placeholder,
+            $id,
+            $disabled,
+            $minValues,
+            $maxValues,
+            $type,
+            $route,
+            $options,
+            $defaults,
+        );
 
         return $this;
     }
@@ -1051,7 +1112,7 @@ class Message
         string $label,
         mixed $value = null,
         mixed $emoji = null,
-        ?string $style = null,
+        string|int|null $style = null,
         bool $disabled = false,
         bool $hidden = false,
         ?string $id = null,
@@ -1062,58 +1123,7 @@ class Message
             return $this;
         }
 
-        $style = match ($style) {
-            'link' => Button::STYLE_LINK,
-            'primary' => Button::STYLE_PRIMARY,
-            'secondary' => Button::STYLE_SECONDARY,
-            'success' => Button::STYLE_SUCCESS,
-            'danger' => Button::STYLE_DANGER,
-            default => $style,
-        };
-
-        $style = $style ?? (is_string($value) ? Button::STYLE_LINK : Button::STYLE_PRIMARY);
-
-        $button = Button::new($style)
-            ->setLabel($label)
-            ->setEmoji($emoji)
-            ->setDisabled($disabled);
-
-        if ($id) {
-            $button = $button->setCustomId($id);
-        }
-
-        if ($route) {
-            $button = $this->getRoutePrefix()
-                ? $button->setCustomId("{$this->getRoutePrefix()}@{$route}")
-                : $button->setCustomId($route);
-        }
-
-        if ($options) {
-            foreach ($options as $key => $option) {
-                $key = Str::of($key)->camel()->ucfirst()->start('set')->toString();
-
-                try {
-                    $button = $button->{$key}($option);
-                } catch (Throwable) {
-                    $this->bot->console()->error("Invalid button option <fg=red>{$key}</>");
-
-                    continue;
-                }
-            }
-        }
-
-        $button = match ($style) {
-            Button::STYLE_LINK => $button->setUrl($value),
-            default => $value ? $button->setListener($value, $this->bot->discord()) : $button,
-        };
-
-        if (! $value && ! $route && ! $id) {
-            throw new Exception('Message buttons must contain a valid `value`, `route`, or `id`.');
-
-            return $this;
-        }
-
-        $this->buttons[] = $button;
+        $this->buttons[] = $this->createButton($label, $value, $emoji, $style, $disabled, $id, $route, $options);
 
         return $this;
     }
@@ -1245,20 +1255,71 @@ class Message
     }
 
     /**
-     * Set the interaction route prefix.
+     * Add a component to the message.
      */
-    public function routePrefix(?string $routePrefix): self
+    public function addComponent(mixed $component): self
     {
-        $this->routePrefix = Str::slug($routePrefix);
+        $this->components[] = $component;
 
         return $this;
     }
 
     /**
-     * Retrieve the interaction route prefix.
+     * Add multiple components to the message.
      */
-    public function getRoutePrefix(): ?string
+    public function addComponents(array $components): self
     {
-        return $this->routePrefix;
+        foreach ($components as $component) {
+            $this->addComponent($component);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Add components using the Components instance.
+     */
+    public function withComponents(Components|callable $components): self
+    {
+        if (is_callable($components)) {
+            $instance = Components::make($this->bot)
+                ->routePrefix($this->routePrefix);
+
+            $components($instance);
+
+            $components = $instance;
+        }
+
+        $this->addComponents($components->getComponents());
+
+        return $this;
+    }
+
+    /**
+     * Determine if the message has components.
+     */
+    public function hasComponents(): bool
+    {
+        return ! empty($this->components);
+    }
+
+    /**
+     * Clear the components from the message.
+     */
+    public function clearComponents(): self
+    {
+        $this->components = [];
+
+        return $this;
+    }
+
+    /**
+     * Set the message flags.
+     */
+    public function flags(int $flags): self
+    {
+        $this->flags = $flags;
+
+        return $this;
     }
 }

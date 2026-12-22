@@ -8,9 +8,13 @@ use Discord\Parts\Interactions\Command\Choice;
 use Discord\Parts\Interactions\Command\Command as DiscordCommand;
 use Discord\Parts\Interactions\Command\Option;
 use Discord\Parts\Interactions\Interaction;
+use Fiber;
+use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Laracord\Commands\Contracts\SlashCommand as SlashCommandContract;
+use Laracord\Commands\Middleware\Context;
+use WeakMap;
 
 abstract class SlashCommand extends ApplicationCommand implements SlashCommandContract
 {
@@ -22,18 +26,9 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
     protected $options = [];
 
     /**
-     * The registered command options.
-     *
-     * @var array
+     * The parsed options of each running handler.
      */
-    protected $registeredOptions = [];
-
-    /**
-     * The parsed command options.
-     *
-     * @var array
-     */
-    protected $parsedOptions = [];
+    protected ?WeakMap $parsedOptions = null;
 
     /**
      * Create a Discord command instance.
@@ -51,60 +46,63 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
             $command = $command->setDefaultMemberPermissions($permissions);
         }
 
-        if ($this->getRegisteredOptions()) {
-            foreach ($this->getRegisteredOptions() as $option) {
+        if ($options = $this->getRegisteredOptions()) {
+            foreach ($options as $option) {
                 $command = $command->addOption($option);
             }
         }
 
         $command = collect($command->toArray())
             ->put('guild_id', $this->getGuild())
-            ->filter()
+            ->reject(fn ($value) => blank($value))
             ->all();
 
         return new DiscordCommand($this->discord(), $command);
     }
 
     /**
-     * Handle the slash command.
-     *
-     * @param  \Discord\Parts\Interactions\Interaction  $interaction
-     * @return mixed
+     * Process the command through its middleware stack.
      */
-    abstract public function handle($interaction);
+    protected function processMiddleware(Interaction $interaction): mixed
+    {
+        $context = new Context(
+            source: $interaction,
+            options: $this->getOptions(),
+            command: $this,
+        );
+
+        return (new Pipeline($this->bot()->app))
+            ->send($context)
+            ->through($this->getMiddleware())
+            ->then(fn (Context $context) => $this->resolveHandler([
+                'interaction' => $context->source,
+            ]));
+    }
 
     /**
      * Maybe handle the slash command.
-     *
-     * @param  \Discord\Parts\Interactions\Interaction  $interaction
-     * @return mixed
      */
-    public function maybeHandle($interaction)
+    public function maybeHandle(Interaction $interaction): void
     {
         if (! $this->isAdminCommand()) {
             $this->parseOptions($interaction);
 
-            $this->handle($interaction);
+            $this->processMiddleware($interaction);
 
             $this->clearOptions();
 
             return;
         }
 
-        if ($this->isAdminCommand() && ! $this->isAdmin($interaction->member->user)) {
-            return $interaction->respondWithMessage(
-                $this
-                    ->message('You do not have permission to run this command.')
-                    ->title('Permission Denied')
-                    ->error()
-                    ->build(),
-                ephemeral: true
-            );
+        if ($this->isAdminCommand() && ! $this->isAdmin($interaction->user)) {
+            $this->handleDenied($interaction);
+
+            return;
         }
 
         $this->parseOptions($interaction);
 
-        $this->handle($interaction);
+        $this->processMiddleware($interaction);
 
         $this->clearOptions();
     }
@@ -134,16 +132,17 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
             $value = Arr::get($this->autocomplete(), $path);
 
             if ($option->focused && $value) {
-                $choices = is_callable($value)
+                $choices = collect(is_callable($value)
                     ? $value($interaction, $option->value)
-                    : Arr::wrap($value);
+                    : $value
+                );
 
-                return collect($choices)->map(function ($choice, $key) use ($choices) {
+                return $choices->map(function ($choice, $key) use ($choices) {
                     if ($choice instanceof Choice) {
                         return $choice;
                     }
 
-                    if (Arr::isList($choices)) {
+                    if (Arr::isList($choices->all())) {
                         $key = $choice;
                     }
 
@@ -167,7 +166,9 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     protected function parseOptions(Interaction $interaction): void
     {
-        $this->parsedOptions = json_decode($interaction->data->options->serialize(), true);
+        $this->parsedOptions ??= new WeakMap;
+
+        $this->parsedOptions[Fiber::getCurrent() ?? $this] = json_decode($interaction->data->options->serialize(), true);
     }
 
     /**
@@ -175,7 +176,7 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     protected function getOptions(): array
     {
-        return $this->parsedOptions ?? [];
+        return $this->parsedOptions[Fiber::getCurrent() ?? $this] ?? [];
     }
 
     /**
@@ -183,7 +184,7 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     protected function clearOptions(): void
     {
-        $this->parsedOptions = [];
+        unset($this->parsedOptions[Fiber::getCurrent() ?? $this]);
     }
 
     /**
@@ -230,10 +231,8 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
 
     /**
      * Retrieve the command signature.
-     *
-     * @return string
      */
-    public function getSignature()
+    public function getSignature(): string
     {
         return Str::start($this->getName(), '/');
     }
@@ -243,20 +242,42 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     public function getRegisteredOptions(): ?array
     {
-        if ($this->registeredOptions) {
-            return $this->registeredOptions;
-        }
-
         $options = collect($this->options())->merge($this->options);
 
         if ($options->isEmpty()) {
-            return $this->registeredOptions = null;
+            return null;
         }
 
-        return $this->registeredOptions = $options->map(fn ($option) => $option instanceof Option
-            ? $option
-            : new Option($this->discord(), $option)
-        )->map(fn ($option) => $option->setName(Str::slug($option->name)))->all();
+        return $options
+            ->map(fn ($option) => $option instanceof Option
+                ? $option
+                : new Option($this->discord(), $option)
+            )
+            ->map(fn ($option) => $option->setName(Str::slug($option->name)))
+            ->map(fn ($option) => $this->enableAutocomplete($option))
+            ->all();
+    }
+
+    /**
+     * Enable autocomplete on the options that have autocomplete choices.
+     */
+    protected function enableAutocomplete(Option $option, ?string $parent = null): Option
+    {
+        $path = $parent
+            ? "{$parent}.{$option->name}"
+            : $option->name;
+
+        foreach ($option->options ?? [] as $child) {
+            $this->enableAutocomplete($child, $path);
+        }
+
+        if (in_array($option->type, [Option::SUB_COMMAND, Option::SUB_COMMAND_GROUP], true)) {
+            return $option;
+        }
+
+        return Arr::has($this->autocomplete(), $path)
+            ? $option->setAutoComplete(true)
+            : $option;
     }
 
     /**

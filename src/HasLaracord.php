@@ -2,8 +2,9 @@
 
 namespace Laracord;
 
-use Discord\DiscordCommandClient as Discord;
-use Laracord\Console\Commands\Command as ConsoleCommand;
+use Discord\Discord;
+use Illuminate\Log\LogManager;
+use Laracord\Console\Console;
 use Laracord\Discord\Message;
 
 trait HasLaracord
@@ -16,7 +17,7 @@ trait HasLaracord
     /**
      * Retrieve the bot instance.
      */
-    public function bot(): Laracord
+    protected function bot(): Laracord
     {
         if ($this->bot) {
             return $this->bot;
@@ -28,7 +29,7 @@ trait HasLaracord
     /**
      * Retrieve the Discord instance.
      */
-    public function discord(): Discord
+    protected function discord(): Discord
     {
         return $this->bot()->discord();
     }
@@ -36,20 +37,28 @@ trait HasLaracord
     /**
      * Retrieve the console instance.
      */
-    public function console(): ConsoleCommand
+    protected function console(): Console
     {
         return $this->bot()->console();
+    }
+
+    /**
+     * Retrieve the logger instance.
+     */
+    protected function logger(): LogManager
+    {
+        return $this->bot()->getLogger();
     }
 
     /**
      * Build an embed for use in a Discord message.
      *
      * @param  string  $content
-     * @return \Laracord\Discord\Message
+     * @return Message
      */
-    public function message($content = '')
+    protected function message($content = '')
     {
-        return Message::make($this->bot())
+        return app(Message::class)
             ->content($content);
     }
 }

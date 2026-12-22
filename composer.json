@@ -13,30 +13,22 @@
     }
   ],
   "require": {
-    "php": "^8.2",
-    "guzzlehttp/guzzle": "^7.5",
-    "illuminate/cookie": "^11.0",
-    "illuminate/database": "^11.0",
-    "illuminate/encryption": "^11.0",
-    "illuminate/hashing": "^11.0",
-    "illuminate/http": "^11.0",
-    "illuminate/queue": "^11.0",
-    "illuminate/routing": "^11.0",
-    "illuminate/session": "^11.0",
-    "illuminate/translation": "^11.0",
-    "illuminate/validation": "^11.0",
-    "illuminate/view": "^11.0",
-    "intonate/tinker-zero": "^1.2",
-    "laravel-zero/framework": "^11.0",
+    "php": "^8.3",
+    "laravel/framework": "^13.0",
     "laravel/sanctum": "^4.0",
+    "nunomaduro/collision": "^8.6",
     "react/async": "^4.2",
+    "react/child-process": "^0.6.7",
+    "react/filesystem": "0.2.x-dev",
     "react/http": "^1.9",
     "react/promise": "^3.0",
-    "symfony/psr-http-message-bridge": "^7.0",
-    "team-reflex/discord-php": "^10.1"
+    "symfony/psr-http-message-bridge": "^7.0|^8.0",
+    "team-reflex/discord-php": "^10.78.1"
   },
   "require-dev": {
-    "laravel/pint": "^1.15"
+    "laravel/pint": "^1.15",
+    "league/flysystem-aws-s3-v3": "^3.25.1",
+    "phpunit/phpunit": "^12.5"
   },
   "autoload": {
     "psr-4": {
@@ -45,6 +37,15 @@
     "files": [
       "src/helpers.php"
     ]
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Laracord\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "lint": "pint --test",
+    "test": "phpunit"
   },
   "config": {
     "sort-packages": true,

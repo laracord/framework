@@ -1,0 +1,40 @@
+<?php
+
+foreach ($argv as $argument) {
+    if (str_starts_with($argument, '--working-dir=')) {
+        $directory = substr($argument, strlen('--working-dir='));
+    }
+}
+
+$framework = require __DIR__.'/vendor/framework.php';
+
+require "{$framework}/vendor/autoload.php";
+
+$files = new Illuminate\Filesystem\Filesystem;
+
+foreach (['config', 'resources', 'src', 'tests/Fakes', 'tests/Fixtures/Events', 'tests/Fixtures/Providers', 'vendor'] as $path) {
+    $files->copyDirectory("{$framework}/{$path}", "{$directory}/framework/{$path}");
+}
+
+$vendor = "{$directory}/framework/vendor";
+
+$packages = $files->json("{$vendor}/composer/installed.json")['dev-package-names'];
+
+foreach ($packages as $package) {
+    $files->deleteDirectory("{$vendor}/{$package}");
+}
+
+$files->put($path = "{$vendor}/composer/autoload_static.php", preg_replace(
+    '#^.+/('.implode('|', $packages).')/.+\R#m',
+    '',
+    $files->get($path)
+));
+
+$installed = require $path = "{$vendor}/composer/installed.php";
+
+$installed['root']['pretty_version'] = getenv('COMPOSER_ROOT_VERSION');
+
+$files->put($path, '<?php return '.var_export($installed, true).';');
+$files->put("{$directory}/vendor/arguments.txt", implode(' ', $argv));
+$files->put("{$directory}/vendor/autoload.php", "<?php return require __DIR__.'/../framework/vendor/autoload.php';");
+$files->delete("{$directory}/vendor/framework.php");
