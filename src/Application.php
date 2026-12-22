@@ -99,11 +99,9 @@ class Application extends BaseApplication
      */
     protected function setDefaultEnvironment(): void
     {
-        $environment = Env::getRepository();
-
         foreach ($this->defaults as $name => $value) {
-            if (! $environment->has($name)) {
-                $environment->set($name, $value);
+            if (! Env::getRepository()->has($name)) {
+                $_SERVER[$name] = $value;
             }
         }
     }
