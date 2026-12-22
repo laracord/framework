@@ -8,6 +8,7 @@ use Laracord\Logging\LoggingHandler;
 use Laracord\Tests\TestCase;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use React\Filesystem\AdapterInterface;
 use React\Filesystem\Node\FileInterface;
 use React\Promise\Deferred;
@@ -235,5 +236,31 @@ class LoggingHandlerTest extends TestCase
         $this->assertStringContainsString('Three', file_get_contents("{$this->path}.1"));
         $this->assertStringContainsString('Two', file_get_contents("{$this->path}.2"));
         $this->assertFileDoesNotExist("{$this->path}.3");
+    }
+
+    #[RequiresPhpExtension('pcntl')]
+    #[RequiresPhpExtension('posix')]
+    public function test_files_are_rotated_once_by_multiple_processes(): void
+    {
+        File::ensureDirectoryExists(dirname($this->path));
+        File::put($this->path, 'One');
+
+        flock($file = fopen($this->path, 'r'), LOCK_EX);
+
+        if (! $process = pcntl_fork()) {
+            $this->logger(maxSize: 0)->info('Two');
+
+            posix_kill(getmypid(), SIGKILL);
+        }
+
+        $this->waitForMessage('Two', $this->path);
+
+        File::move($this->path, "{$this->path}.1");
+
+        flock($file, LOCK_UN);
+        pcntl_waitpid($process, $status);
+
+        $this->assertMatchesRegularExpression('/One.*Two/s', file_get_contents("{$this->path}.1"));
+        $this->assertFileDoesNotExist("{$this->path}.2");
     }
 }

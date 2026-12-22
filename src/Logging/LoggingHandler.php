@@ -195,9 +195,13 @@ class LoggingHandler extends AbstractProcessingHandler
      */
     protected function rotate(): void
     {
-        clearstatcache(true, $this->path);
+        if (! $this->shouldRotate()) {
+            return;
+        }
 
-        if (File::missing($this->path) || File::size($this->path) < $this->maxSize) {
+        flock($file = fopen($this->path, 'r'), LOCK_EX);
+
+        if (! $this->shouldRotate()) {
             return;
         }
 
@@ -214,6 +218,16 @@ class LoggingHandler extends AbstractProcessingHandler
         }
 
         File::move($this->path, "{$this->path}.1");
+    }
+
+    /**
+     * Determine if the log file should be rotated.
+     */
+    protected function shouldRotate(): bool
+    {
+        clearstatcache(true, $this->path);
+
+        return File::exists($this->path) && File::size($this->path) >= $this->maxSize;
     }
 
     /**
