@@ -114,6 +114,16 @@ trait HasConsole
     }
 
     /**
+     * Prevent the registered commands from being shown on boot.
+     */
+    public function hideCommands(): self
+    {
+        $this->showCommands = false;
+
+        return $this;
+    }
+
+    /**
      * Show the invite link if the bot is not in any guilds.
      */
     public function showInvite(bool $force = false): self
@@ -135,6 +145,16 @@ trait HasConsole
         $invite = "https://discord.com/oauth2/authorize?{$query}";
 
         $this->logger->info("You can <fg=blue>invite {$this->getName()}</> using the following link: <fg=blue>{$invite}</>");
+
+        return $this;
+    }
+
+    /**
+     * Prevent the invite link from being shown on boot.
+     */
+    public function hideInvite(): self
+    {
+        $this->showInvite = false;
 
         return $this;
     }

@@ -52,4 +52,26 @@ class ConsoleTest extends TestCase
 
         $this->assertLogged('!explode');
     }
+
+    public function test_the_commands_can_be_hidden(): void
+    {
+        $this->bot()->hideCommands()->showCommands();
+
+        $this->assertSame('', $this->output->fetch());
+    }
+
+    public function test_the_invite_can_be_hidden(): void
+    {
+        $guilds = $this->bot()->discord()->guilds;
+
+        $guilds->pull($guilds->first()->id);
+
+        $this->bot()->showInvite();
+
+        $this->assertLogged('Laracord is currently not in any guilds.');
+
+        $this->bot()->hideInvite()->showInvite();
+
+        $this->assertSame('', $this->output->fetch());
+    }
 }

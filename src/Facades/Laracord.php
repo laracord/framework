@@ -83,7 +83,9 @@ use Illuminate\Support\Facades\Facade;
  * @method static self withUserModel(string $model) Set the user model
  * @method static ?string getUserModel() Get the user model
  * @method static self showCommands() Print the registered commands
+ * @method static self hideCommands() Prevent the registered commands from being shown on boot
  * @method static self showInvite(bool $force = false) Print the bot invite link
+ * @method static self hideInvite() Prevent the invite link from being shown on boot
  * @method static ?\Discord\Discord discord() Retrieve the Discord instance
  * @method static \Laracord\Discord\Message message(string $content = '') Build a message for Discord
  * @method static \React\EventLoop\LoopInterface getLoop() Get the event loop
