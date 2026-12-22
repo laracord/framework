@@ -3,6 +3,7 @@
 namespace Laracord\Bot\Concerns;
 
 use Discord\Discord;
+use Discord\Parts\User\User;
 use Discord\WebSockets\Intents;
 use Laracord\Discord\Message;
 
@@ -175,6 +176,7 @@ trait HasDiscord
         }
 
         return $this->options = [
+            'clientSecret' => config('discord.client_secret'),
             'disableVoiceClient' => true,
             ...config('discord.options', []),
             ...$options,
@@ -187,6 +189,26 @@ trait HasDiscord
     public function getAdmins(): array
     {
         return $this->admins;
+    }
+
+    /**
+     * Determine if the Discord user is an admin.
+     */
+    public function isAdmin(User|string $user): bool
+    {
+        $id = $user instanceof User
+            ? $user->id
+            : $user;
+
+        if ($admins = $this->getAdmins()) {
+            return in_array($id, $admins);
+        }
+
+        if (! $model = $this->getUserModel()) {
+            return false;
+        }
+
+        return $model::where(['discord_id' => $id])->first()?->is_admin ?? false;
     }
 
     /**

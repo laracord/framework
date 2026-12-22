@@ -122,19 +122,7 @@ abstract class AbstractCommand
      */
     public function isAdmin(User|string $user): bool
     {
-        $id = $user instanceof User
-            ? $user->id
-            : $user;
-
-        if ($admins = $this->bot()->getAdmins()) {
-            return in_array($id, $admins);
-        }
-
-        if (! $model = $this->bot()->getUserModel()) {
-            return false;
-        }
-
-        return $model::where(['discord_id' => $id])->first()?->is_admin ?? false;
+        return $this->bot()->isAdmin($user);
     }
 
     /**

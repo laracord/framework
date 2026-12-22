@@ -51,6 +51,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static self registerInteractionMiddlewares(array $middlewares) Register multiple interaction middleware
  * @method static array getInteractionMiddleware() Get the interaction middleware
  * @method static self withRoutes(?callable $callback = null) Register HTTP routes
+ * @method static self withLogin(string $redirect = '/') Allow users to log in with Discord
  * @method static self withMiddleware(?callable $callback = null) Register HTTP middleware
  * @method static self plugin(\Laracord\Contracts\Plugin $plugin) Register a plugin
  * @method static self plugins(array $plugins) Register multiple plugins
@@ -63,6 +64,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static self setShard(int $id, int $count) Set the bot shard ID
  * @method static array getOptions() Get the bot options
  * @method static array getAdmins() Get the Discord admins
+ * @method static bool isAdmin(\Discord\Parts\User\User|string $user) Determine if the Discord user is an admin
  * @method static ?\Discord\Discord discord() Retrieve the Discord instance
  * @method static \Laracord\Discord\Message message(string $content = '') Build a message for Discord
  * @method static \React\EventLoop\LoopInterface getLoop() Get the event loop

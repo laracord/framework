@@ -19,6 +19,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Discord Client Secret
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify your Discord client secret. It is only required to
+    | allow users to log in with Discord. You can find it under the "OAuth2"
+    | section of your Discord application and it should be kept private.
+    |
+    */
+
+    'client_secret' => env('DISCORD_CLIENT_SECRET'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Gateway Intents
     |--------------------------------------------------------------------------
     |

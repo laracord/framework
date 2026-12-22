@@ -24,6 +24,8 @@ trait HasUserModel
 
         $this->userModel = $model;
 
+        config(['auth.providers.users.model' => $model]);
+
         return $this;
     }
 

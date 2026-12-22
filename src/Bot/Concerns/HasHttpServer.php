@@ -7,6 +7,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Str;
 use Laracord\Bot\Hook;
+use Laracord\Http\Controllers\LoginController;
 use Laracord\Http\HttpServer;
 
 trait HasHttpServer
@@ -39,6 +40,23 @@ trait HasHttpServer
         }
 
         return $this;
+    }
+
+    /**
+     * Allow users to log in with Discord.
+     */
+    public function withLogin(string $redirect = '/'): self
+    {
+        $this->withMiddleware(fn (Middleware $middleware) => $middleware->redirectGuestsTo(fn () => route('login')));
+
+        return $this->withRoutes(fn (Router $router) => $router
+            ->middleware(['web', 'throttle:30,1'])
+            ->controller(LoginController::class)
+            ->group(function (Router $router) use ($redirect) {
+                $router->get('login', 'create')->name('login');
+                $router->get('login/callback', 'store')->name('login.callback')->defaults('redirect', $redirect);
+                $router->post('logout', 'destroy')->name('logout');
+            }));
     }
 
     /**

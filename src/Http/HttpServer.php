@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laracord\Bot\Hook;
 use Laracord\Http\Handlers\StaticFileHandler;
+use Laracord\Http\Middleware\AuthorizeAdmin;
 use Laracord\Http\Middleware\AuthorizeToken;
 use Laracord\Http\Middleware\FlushState;
 use Laracord\Laracord;
@@ -278,8 +279,16 @@ class HttpServer
                 ])
                 ->alias([
                     'auth.token' => AuthorizeToken::class,
+                    'admin' => AuthorizeAdmin::class,
                 ]);
         });
+
+        if ($this->bot->app->bound('livewire')) {
+            $this->bot->app->make('livewire')->addPersistentMiddleware([
+                AuthorizeAdmin::class,
+                AuthorizeToken::class,
+            ]);
+        }
     }
 
     /**
