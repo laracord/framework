@@ -4,6 +4,7 @@ namespace Laracord\Http\Handlers;
 
 use Psr\Http\Message\ServerRequestInterface;
 use React\Filesystem\Factory;
+use React\Filesystem\Fallback\Adapter;
 use React\Filesystem\Node\FileInterface;
 use React\Filesystem\Node\NodeInterface;
 use React\Filesystem\Node\NotExistInterface;
@@ -124,7 +125,9 @@ class StaticFileHandler
      */
     public function __construct()
     {
-        $this->filesystem = Factory::create();
+        $this->filesystem = defined('LARACORD_BINARY')
+            ? new Adapter
+            : Factory::create();
     }
 
     /**

@@ -9,6 +9,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Console\Kernel as BaseKernel;
 use Illuminate\Support\Str;
 use Laracord\Console\Commands\ListCommand;
+use SplFileInfo;
 
 class Kernel extends BaseKernel
 {
@@ -18,7 +19,7 @@ class Kernel extends BaseKernel
     public function __construct(Application $app, Dispatcher $events)
     {
         if (! defined('ARTISAN_BINARY')) {
-            define('ARTISAN_BINARY', 'laracord');
+            define('ARTISAN_BINARY', defined('LARACORD_BINARY') ? LARACORD_BINARY : 'laracord');
         }
 
         parent::__construct($app, $events);
@@ -51,5 +52,15 @@ class Kernel extends BaseKernel
     protected function shouldDiscoverCommands(): bool
     {
         return true;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function commandClassFromFile(SplFileInfo $file, string $namespace): string
+    {
+        $class = Str::after($file->getPathname(), app_path().DIRECTORY_SEPARATOR);
+
+        return $namespace.str_replace([DIRECTORY_SEPARATOR, '.php'], ['\\', ''], $class);
     }
 }

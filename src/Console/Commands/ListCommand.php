@@ -78,6 +78,10 @@ class ListCommand extends BaseListCommand
      */
     protected function shouldHide(string $name, Command $command): bool
     {
+        if (defined('LARACORD_BINARY') && Str::startsWith($name, 'make:')) {
+            return true;
+        }
+
         return ! in_array($name, $this->commands)
             && Str::startsWith($this->resolve($command)::class, ['Illuminate\\', 'Laravel\\Sanctum\\', 'Symfony\\']);
     }

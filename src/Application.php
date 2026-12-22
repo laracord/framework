@@ -3,6 +3,7 @@
 namespace Laracord;
 
 use Illuminate\Contracts\Console\Kernel as KernelContract;
+use Illuminate\Database\Migrations\Migrator as BaseMigrator;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application as BaseApplication;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration as BaseLoadConfiguration;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Configuration\ApplicationBuilder;
 use Illuminate\Support\Env;
 use Laracord\Console\Kernel;
 use Laracord\Foundation\LoadConfiguration;
+use Laracord\Foundation\Migrator;
 
 class Application extends BaseApplication
 {
@@ -33,6 +35,10 @@ class Application extends BaseApplication
 
         $this->bind(BaseLoadConfiguration::class, LoadConfiguration::class);
 
+        if ($this->isBuilt()) {
+            $this->configureBuild();
+        }
+
         $this->afterLoadingEnvironment(function () {
             $this->useStoragePath(Env::get('STORAGE_PATH', laracord_path('storage', basePath: false)));
 
@@ -52,6 +58,37 @@ class Application extends BaseApplication
         $builder->create()->singleton(KernelContract::class, Kernel::class);
 
         return $builder;
+    }
+
+    /**
+     * Determine if the application is running from a build.
+     */
+    public function isBuilt(): bool
+    {
+        return defined('LARACORD_BINARY');
+    }
+
+    /**
+     * Configure the application to run from a build.
+     */
+    protected function configureBuild(): void
+    {
+        require_once __DIR__.'/Foundation/functions.php';
+
+        $this->useEnvironmentPath(laracord_path(basePath: false));
+
+        $this->extend('migrator', fn (BaseMigrator $migrator, self $app) => new Migrator(
+            $app['migration.repository'],
+            $app['db'],
+            $app['files'],
+            $app['events'],
+        ));
+
+        $this->afterLoadingEnvironment(function () {
+            if (Env::get('DB_CONNECTION', 'sqlite') === 'sqlite') {
+                $this->defaults['DB_DATABASE'] = laracord_path('database.sqlite', basePath: false);
+            }
+        });
     }
 
     /**
@@ -111,6 +148,10 @@ class Application extends BaseApplication
      */
     protected function getInstalledVersion(Filesystem $files): string
     {
+        if ($this->isBuilt()) {
+            return LARACORD_BUILD;
+        }
+
         $path = $this->basePath('vendor/composer/installed.json');
 
         return $files->exists($path) ? (string) $files->lastModified($path) : '';

@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+
+if (! extension_loaded('phar') || ! extension_loaded('zlib')) {
+    fwrite(STDERR, "The phar and zlib extensions are required to run {{ name }}.\n");
+
+    exit(1);
+}
+
+define('LARACORD_BINARY', __FILE__);
+define('LARACORD_BUILD', '{{ build }}');
+
+Phar::mapPhar('{{ build }}.phar');
+
+require 'phar://{{ build }}.phar/{{ script }}';
+
+__HALT_COMPILER();

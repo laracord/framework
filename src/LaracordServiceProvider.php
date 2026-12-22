@@ -81,6 +81,7 @@ abstract class LaracordServiceProvider extends ServiceProvider
         $this->commands([
             Commands\AdminCommand::class,
             Commands\BootCommand::class,
+            Commands\BuildCommand::class,
             Commands\ConsoleMakeCommand::class,
             Commands\EventMakeCommand::class,
             Commands\MakeCommand::class,
