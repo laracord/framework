@@ -54,7 +54,10 @@ trait HasDiscord
      */
     protected function registerDiscord(): void
     {
-        $this->discord = new Discord($this->getOptions());
+        $this->discord = $this->app->make(Discord::class, [
+            'options' => $this->getOptions(),
+        ]);
+
         $this->admins = config('discord.admins', $this->admins);
     }
 

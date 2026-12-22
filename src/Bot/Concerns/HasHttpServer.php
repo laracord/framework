@@ -120,7 +120,7 @@ trait HasHttpServer
                 $this->app['router']->getRoutes()->refreshActionLookups();
             });
 
-            $this->httpServer = HttpServer::make($this)
+            $this->httpServer = $this->app->make(HttpServer::class, ['bot' => $this])
                 ->setAddress($this->getHttpAddress())
                 ->boot();
 
