@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Illuminate\Support\Collection getStatus() Retrieve the bot status collection
  * @method static \Carbon\Carbon getUptime() Retrieve the bot uptime
  * @method static bool isBooted() Determine if the bot is booted
+ * @method static \React\Promise\PromiseInterface async(callable $callback) Perform an asynchronous operation
+ * @method static self registerHook(\Laracord\Bot\Hook|string $hook, callable $callback) Register a hook callback
  * @method static \Illuminate\Support\Collection getPrefixes() Retrieve the command prefixes
  * @method static string getPrefix() Retrieve the primary prefix
  * @method static self registerCommand(\Laracord\Commands\Command|string $command) Register a command
@@ -50,6 +52,13 @@ use Illuminate\Support\Facades\Facade;
  * @method static self registerInteractionMiddleware(string|\Laracord\Commands\Middleware\Middleware $middleware) Register an interaction middleware
  * @method static self registerInteractionMiddlewares(array $middlewares) Register multiple interaction middleware
  * @method static array getInteractionMiddleware() Get the interaction middleware
+ * @method static void registerInteractions(string $name, array $routes = []) Register interaction routes
+ * @method static array getInteractions() Get the registered interactions
+ * @method static ?\Laracord\Http\HttpServer httpServer() Get the HTTP server instance
+ * @method static bool isHttpEnabled() Determine if the HTTP server is enabled
+ * @method static self disableHttpServer() Disable the HTTP server
+ * @method static self setHttpAddress(string $address) Set the HTTP server address
+ * @method static ?string getHttpAddress() Get the HTTP server address
  * @method static self withRoutes(?callable $callback = null) Register HTTP routes
  * @method static self withLogin(string $redirect = '/') Allow users to log in with Discord
  * @method static self withMiddleware(?callable $callback = null) Register HTTP middleware
@@ -62,12 +71,20 @@ use Illuminate\Support\Facades\Facade;
  * @method static string getToken() Get the bot token
  * @method static ?int getIntents() Get the bot intents
  * @method static self setShard(int $id, int $count) Set the bot shard ID
+ * @method static bool isShard() Determine if the bot is a shard
+ * @method static ?int getShardId() Get the bot shard ID
+ * @method static ?int getShardCount() Get the bot shard count
  * @method static array getOptions() Get the bot options
  * @method static array getAdmins() Get the Discord admins
  * @method static bool isAdmin(\Discord\Parts\User\User|string $user) Determine if the Discord user is an admin
+ * @method static self withUserModel(string $model) Set the user model
+ * @method static ?string getUserModel() Get the user model
+ * @method static self showCommands() Print the registered commands
+ * @method static self showInvite(bool $force = false) Print the bot invite link
  * @method static ?\Discord\Discord discord() Retrieve the Discord instance
  * @method static \Laracord\Discord\Message message(string $content = '') Build a message for Discord
  * @method static \React\EventLoop\LoopInterface getLoop() Get the event loop
+ * @method static \Illuminate\Log\LogManager getLogger() Get the logger instance
  */
 class Laracord extends Facade
 {

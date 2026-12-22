@@ -36,6 +36,9 @@ class KeyGenerateCommand extends FoundationKeyGenerateCommand
         return false;
     }
 
+    /**
+     * Replace the application key in the environment file.
+     */
     protected function replace($envFile, $key): bool
     {
         $replaced = preg_replace(
@@ -51,6 +54,9 @@ class KeyGenerateCommand extends FoundationKeyGenerateCommand
         return file_put_contents($envFile, $replaced) !== false;
     }
 
+    /**
+     * Prepend the application key to the environment file.
+     */
     protected function prepend($envFile, $key): bool
     {
         return File::prepend($envFile, 'APP_KEY='.$key.PHP_EOL) !== false;

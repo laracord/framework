@@ -74,6 +74,9 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
         TinkerServiceProvider::class,
     ];
 
+    /**
+     * Configure the bot instance.
+     */
     abstract public function bot(Laracord $bot): Laracord;
 
     /**
