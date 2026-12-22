@@ -224,6 +224,26 @@ class CommandTest extends TestCase
         $this->assertMessageSent('You are being rate limited.');
     }
 
+    public function test_commands_may_be_used_again_once_the_limit_resets(): void
+    {
+        config([
+            'cache.default' => 'array',
+            'cache.stores.array' => ['driver' => 'array'],
+        ]);
+
+        $command = $this->register(['middleware' => [ThrottleCommands::class.':2']]);
+
+        $this->say('!echo one');
+
+        $this->travel(40)->seconds();
+        $this->say('!echo two');
+
+        $this->travel(40)->seconds();
+        $this->say('!echo three');
+
+        $this->assertSame([['one'], ['two'], ['three']], $command->handled);
+    }
+
     public function test_a_failing_command_is_reported(): void
     {
         Exceptions::fake();

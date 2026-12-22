@@ -3,7 +3,7 @@
 namespace Laracord\Commands\Middleware;
 
 use Closure;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\RateLimiter;
 use Laracord\Discord\Facades\Message;
 
 class ThrottleCommands implements Middleware
@@ -25,15 +25,15 @@ class ThrottleCommands implements Middleware
     {
         $key = $this->resolveRequestSignature($context);
 
-        if ($this->tooManyAttempts($key)) {
+        if (RateLimiter::tooManyAttempts($key, $this->maxAttempts)) {
             Message::content('You are being rate limited. Please try again later.')
                 ->error()
-                ->reply($context->source);
+                ->reply($context->source, ephemeral: true);
 
             return;
         }
 
-        $this->incrementAttempts($key);
+        RateLimiter::hit($key, $this->decayMinutes * 60);
 
         return $next($context);
     }
@@ -44,23 +44,5 @@ class ThrottleCommands implements Middleware
     protected function resolveRequestSignature(Context $context): string
     {
         return sha1($context->getUser()->id.'|'.$context->getGuildId().'|'.class_basename($context->command ?? $context->source));
-    }
-
-    /**
-     * Determine if the user has too many attempts.
-     */
-    protected function tooManyAttempts(string $key): bool
-    {
-        return Cache::get($key, 0) >= $this->maxAttempts;
-    }
-
-    /**
-     * Increment the attempts for the given key.
-     */
-    protected function incrementAttempts(string $key): void
-    {
-        $attempts = Cache::get($key, 0) + 1;
-
-        Cache::put($key, $attempts, now()->addMinutes($this->decayMinutes));
     }
 }
