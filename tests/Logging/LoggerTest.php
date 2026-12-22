@@ -4,6 +4,7 @@ namespace Laracord\Tests\Logging;
 
 use Laracord\Logging\Logger;
 use Laracord\Tests\TestCase;
+use PHPUnit\Framework\Attributes\TestWith;
 use RuntimeException;
 
 class LoggerTest extends TestCase
@@ -26,6 +27,21 @@ class LoggerTest extends TestCase
 
         $this->assertStringContainsString('WARNING', $output);
         $this->assertStringContainsString('Something went wrong', $output);
+    }
+
+    #[TestWith(['debug'])]
+    #[TestWith(['info'])]
+    #[TestWith(['notice'])]
+    #[TestWith(['warning'])]
+    #[TestWith(['error'])]
+    #[TestWith(['critical'])]
+    #[TestWith(['alert'])]
+    #[TestWith(['emergency'])]
+    public function test_messages_contain_their_level(string $level): void
+    {
+        Logger::make()->{$level}('Hello');
+
+        $this->assertStringContainsString(strtoupper($level), $this->output->fetch());
     }
 
     public function test_exceptions_are_written_to_the_console(): void

@@ -90,7 +90,7 @@ class Logger implements LoggerInterface
      */
     public function notice(string|Stringable $message, array $context = []): void
     {
-        $this->info($message, $context, LogLevel::NOTICE);
+        $this->handle($message, $context, LogLevel::NOTICE);
     }
 
     /**
@@ -129,6 +129,7 @@ class Logger implements LoggerInterface
             'emergency' => LogLevel::EMERGENCY,
             'error' => LogLevel::ERROR,
             'info' => LogLevel::INFO,
+            'notice' => LogLevel::NOTICE,
             'warning' => LogLevel::WARNING,
             default => LogLevel::INFO,
         };
