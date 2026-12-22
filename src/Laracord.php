@@ -106,7 +106,9 @@ class Laracord
                     ->map(fn ($count, $type) => "<fg=blue>{$count}</> {$type}")
                     ->implode(', ');
 
-                $status = Str::replaceLast(', ', ', and ', $status);
+                $status = Str::of($status)
+                    ->replaceLast(', ', ', and ')
+                    ->whenNotEmpty(fn ($status) => $status->prepend(' with '));
 
                 $name = "<fg=blue>{$this->getName()}</>";
 
@@ -114,7 +116,7 @@ class Laracord
                     $name .= " <fg=gray>(Shard {$this->getShardId()})</>";
                 }
 
-                $this->logger->info("Successfully booted {$name} with {$status}.");
+                $this->logger->info("Successfully booted {$name}{$status}.");
 
                 $this
                     ->showCommands()

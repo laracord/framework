@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use TypeError;
 
 use function React\Async\await;
+use function React\Async\delay;
 
 class BootTest extends TestCase
 {
@@ -22,6 +23,15 @@ class BootTest extends TestCase
         $this->boot();
 
         $this->assertTrue($this->bot()->isBooted());
+    }
+
+    public function test_the_boot_message_does_not_require_any_components(): void
+    {
+        $this->boot();
+
+        delay(1.1);
+
+        $this->assertLogged("Successfully booted {$this->bot()->getName()}.");
     }
 
     #[RunInSeparateProcess]
