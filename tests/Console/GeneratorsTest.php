@@ -9,6 +9,7 @@ use Laracord\Commands\Command;
 use Laracord\Commands\ContextMenu;
 use Laracord\Commands\Middleware\Middleware;
 use Laracord\Commands\SlashCommand;
+use Laracord\Commands\Subcommand;
 use Laracord\Console\Commands\Command as ConsoleCommand;
 use Laracord\Console\Prompts\Prompt;
 use Laracord\Events\Event;
@@ -61,6 +62,19 @@ class GeneratorsTest extends TestCase
             'prompt' => ['make:prompt', 'App\Console\Prompts\Hello', Prompt::class],
             'console command' => ['make:console-command', 'App\Console\Commands\Hello', ConsoleCommand::class],
         ];
+    }
+
+    public function test_subcommands_are_generated(): void
+    {
+        $path = $this->generate('make:slash-command', 'App\SlashCommands\OpenTicket', [
+            '--subcommand' => true,
+            '--command' => 'open',
+        ]);
+
+        require $path;
+
+        $this->assertTrue(is_subclass_of('App\SlashCommands\OpenTicket', Subcommand::class));
+        $this->assertStringContainsString("\$name = 'open';", file_get_contents($path));
     }
 
     #[DataProvider('events')]

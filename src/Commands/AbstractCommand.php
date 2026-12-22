@@ -109,13 +109,21 @@ abstract class AbstractCommand
     }
 
     /**
+     * Get the prefix of the command's interaction routes.
+     */
+    public function getRoutePrefix(): string
+    {
+        return $this->getName();
+    }
+
+    /**
      * {@inheritdoc}
      */
     public function message($content = '')
     {
         return app(Message::class)
             ->content($content)
-            ->routePrefix($this->getName());
+            ->routePrefix($this->getRoutePrefix());
     }
 
     /**

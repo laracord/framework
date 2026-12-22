@@ -26,6 +26,18 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
     protected $options = [];
 
     /**
+     * The subcommands of the command.
+     *
+     * @var array
+     */
+    protected $subcommands = [];
+
+    /**
+     * The resolved subcommand instances.
+     */
+    protected ?array $resolvedSubcommands = null;
+
+    /**
      * The parsed options of each running handler.
      */
     protected ?WeakMap $parsedOptions = null;
@@ -74,9 +86,15 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
         return (new Pipeline($this->bot()->app))
             ->send($context)
             ->through($this->getMiddleware())
-            ->then(fn (Context $context) => $this->resolveHandler([
-                'interaction' => $context->source,
-            ]));
+            ->then(function (Context $context) {
+                if ($subcommand = $this->resolveSubcommand($context->source)) {
+                    return $subcommand->maybeHandle($context->source);
+                }
+
+                return $this->resolveHandler([
+                    'interaction' => $context->source,
+                ]);
+            });
     }
 
     /**
@@ -100,11 +118,15 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     public function maybeHandleAutocomplete(Interaction $interaction): array
     {
+        if ($subcommand = $this->resolveSubcommand($interaction)) {
+            return $subcommand->maybeHandleAutocomplete($interaction);
+        }
+
         if (! $this->autocomplete()) {
             return [];
         }
 
-        return $this->handleAutocomplete($interaction->data->options, $interaction);
+        return $this->handleAutocomplete($this->getInteractionOptions($interaction), $interaction);
     }
 
     /**
@@ -156,7 +178,15 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
     {
         $this->parsedOptions ??= new WeakMap;
 
-        $this->parsedOptions[Fiber::getCurrent() ?? $this] = json_decode($interaction->data->options->serialize(), true);
+        $this->parsedOptions[Fiber::getCurrent() ?? $this] = json_decode($this->getInteractionOptions($interaction)->serialize(), true);
+    }
+
+    /**
+     * Get the options that were sent to the command.
+     */
+    protected function getInteractionOptions(Interaction $interaction): Collection
+    {
+        return $interaction->data->options;
     }
 
     /**
@@ -218,6 +248,33 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
     }
 
     /**
+     * Get the subcommands of the command.
+     */
+    public function getSubcommands(): array
+    {
+        $this->resolvedSubcommands ??= collect($this->subcommands)
+            ->map(fn (Subcommand|string $subcommand) => is_string($subcommand)
+                ? $subcommand::make()
+                : $subcommand
+            )
+            ->each(fn (Subcommand $subcommand) => $subcommand->setParent($this))
+            ->keyBy(fn (Subcommand $subcommand) => Str::slug($subcommand->getName()))
+            ->all();
+
+        return array_filter($this->resolvedSubcommands, fn (Subcommand $subcommand) => $subcommand->isEnabled());
+    }
+
+    /**
+     * Resolve the subcommand used by the interaction.
+     */
+    protected function resolveSubcommand(Interaction $interaction): ?Subcommand
+    {
+        $name = $this->getInteractionOptions($interaction)->first()?->name;
+
+        return $this->getSubcommands()[$name ?? ''] ?? null;
+    }
+
+    /**
      * Retrieve the command signature.
      */
     public function getSignature(): string
@@ -230,7 +287,9 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     public function getRegisteredOptions(): ?array
     {
-        $options = collect($this->options())->merge($this->options);
+        $options = collect($this->options())
+            ->merge($this->options)
+            ->merge(collect($this->getSubcommands())->map->toOption()->values());
 
         if ($options->isEmpty()) {
             return null;

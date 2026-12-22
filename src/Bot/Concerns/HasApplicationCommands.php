@@ -7,6 +7,7 @@ use Illuminate\Support\Arr;
 use Laracord\Bot\Hook;
 use Laracord\Commands\ApplicationCommand;
 use Laracord\Commands\ContextMenu;
+use Laracord\Commands\SlashCommand;
 use Throwable;
 
 use function React\Async\await;
@@ -130,7 +131,7 @@ trait HasApplicationCommands
         }
 
         $registered->each(function ($command, $name) {
-            $this->registerInteractions($name, $command['state']->interactions());
+            $this->registerCommandInteractions($command['state']);
 
             if ($command['state'] instanceof ContextMenu) {
                 $menu = $command['state'];
@@ -186,6 +187,22 @@ trait HasApplicationCommands
         $this->callHook(Hook::AFTER_APPLICATION_COMMANDS_REGISTERED);
 
         return $this;
+    }
+
+    /**
+     * Register the interaction routes of the command and its subcommands.
+     */
+    protected function registerCommandInteractions(ApplicationCommand $command): void
+    {
+        $this->registerInteractions($command->getRoutePrefix(), $command->interactions());
+
+        if (! $command instanceof SlashCommand) {
+            return;
+        }
+
+        foreach ($command->getSubcommands() as $subcommand) {
+            $this->registerCommandInteractions($subcommand);
+        }
     }
 
     /**

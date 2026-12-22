@@ -4,6 +4,7 @@ namespace Laracord\Bot\Concerns;
 
 use InvalidArgumentException;
 use Laracord\Commands\SlashCommand;
+use Laracord\Commands\Subcommand;
 
 trait HasSlashCommands
 {
@@ -21,7 +22,7 @@ trait HasSlashCommands
             $command = $command::make();
         }
 
-        if (! is_subclass_of($command, SlashCommand::class)) {
+        if (! is_subclass_of($command, SlashCommand::class) || $command instanceof Subcommand) {
             $class = $command::class;
 
             throw new InvalidArgumentException("Class [{$class}] is not a valid slash command.");
@@ -50,6 +51,10 @@ trait HasSlashCommands
     public function discoverSlashCommands(string $in, string $for): self
     {
         foreach ($this->discover(SlashCommand::class, $in, $for) as $command) {
+            if (is_subclass_of($command, Subcommand::class)) {
+                continue;
+            }
+
             $this->registerSlashCommand($command);
         }
 

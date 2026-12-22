@@ -71,6 +71,17 @@ trait HasCommandMiddleware
      */
     public function resolveCommandMiddleware(array $commandMiddleware = []): array
     {
+        return $this->resolveMiddleware([
+            ...$this->getCommandMiddleware(),
+            ...$commandMiddleware,
+        ]);
+    }
+
+    /**
+     * Resolve the middleware instances.
+     */
+    public function resolveMiddleware(array $middleware): array
+    {
         $resolveMiddleware = function ($middleware) {
             if ($middleware instanceof Middleware) {
                 return $middleware;
@@ -85,9 +96,6 @@ trait HasCommandMiddleware
             return new $name(...$parameters);
         };
 
-        return array_map(
-            $resolveMiddleware,
-            array_merge($this->getCommandMiddleware(), $commandMiddleware)
-        );
+        return array_map($resolveMiddleware, $middleware);
     }
 }

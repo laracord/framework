@@ -1,0 +1,42 @@
+<?php
+
+namespace {{ namespace }};
+
+use Discord\Parts\Interactions\Interaction;
+use Laracord\Commands\Subcommand;
+
+class {{ class }} extends Subcommand
+{
+    /**
+     * The subcommand name.
+     *
+     * @var string
+     */
+    protected $name = '{{ command }}';
+
+    /**
+     * The subcommand description.
+     *
+     * @var string
+     */
+    protected $description = 'The {{ title }} subcommand.';
+
+    /**
+     * The subcommand options.
+     *
+     * @var array
+     */
+    protected $options = [];
+
+    /**
+     * Handle the subcommand.
+     */
+    public function handle(Interaction $interaction): void
+    {
+        $this
+            ->message()
+            ->title('{{ title }}')
+            ->content('Hello world!')
+            ->reply($interaction);
+    }
+}

@@ -57,7 +57,9 @@ class MakeSlashCommand extends GeneratorCommand
      */
     protected function getStub()
     {
-        $relativePath = '/stubs/slash-command.stub';
+        $relativePath = $this->option('subcommand')
+            ? '/stubs/subcommand.stub'
+            : '/stubs/slash-command.stub';
 
         return file_exists($customPath = $this->laravel->basePath(trim($relativePath, '/')))
             ? $customPath
@@ -97,6 +99,7 @@ class MakeSlashCommand extends GeneratorCommand
         return [
             ['force', 'f', InputOption::VALUE_NONE, 'Create the class even if the Discord slash command already exists'],
             ['command', null, InputOption::VALUE_OPTIONAL, 'The Discord slash command that will be used to invoke the class'],
+            ['subcommand', 's', InputOption::VALUE_NONE, 'Create a subcommand instead of a slash command'],
         ];
     }
 }
