@@ -141,7 +141,7 @@ class Logger implements LoggerInterface
         }
 
         if (isset($context['exception']) && $context['exception'] instanceof Throwable) {
-            tap(new Writer, fn (Writer $writer) => $writer->write(new Inspector($context['exception'])));
+            (new Writer(output: $this->console->getOutput()))->write(new Inspector($context['exception']));
 
             return;
         }
