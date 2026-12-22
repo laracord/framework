@@ -3,16 +3,16 @@
 namespace Laracord\Http\Middleware;
 
 use Closure;
-use Illuminate\Contracts\Auth\Factory as Auth;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Facade;
 
 class FlushState
 {
     /**
      * Create a new middleware instance.
      */
-    public function __construct(protected Application $app, protected ?Auth $auth = null)
+    public function __construct(protected Application $app)
     {
         //
     }
@@ -22,10 +22,13 @@ class FlushState
      */
     public function handle(Request $request, Closure $next)
     {
-        if ($this->auth) {
-            foreach (array_keys(config('auth.guards', [])) as $guard) {
-                $this->auth->guard($guard)->forgetUser();
-            }
+        $this->app->forgetScopedInstances();
+
+        Facade::clearResolvedInstances();
+
+        if ($this->app->resolved('auth')) {
+            $this->app->make('auth')->forgetGuards();
+            $this->app->forgetInstance('auth.driver');
         }
 
         if ($this->app->resolved('cookie')) {
@@ -37,6 +40,10 @@ class FlushState
                 $session->flush();
                 $session->regenerate();
             });
+        }
+
+        if ($this->app->resolved('livewire')) {
+            $this->app->make('livewire')->flushState();
         }
 
         return $next($request);
