@@ -88,9 +88,8 @@ return [
     | requests from the bot at the specified address/port. This can be useful
     | for creating a RESTful API for your bot.
     |
-    | The HTTP server is automatically started when a `routes.php` file is
-    | present and contains valid routes. You can override this behavior by
-    | setting this option to `false`.
+    | The HTTP server is automatically started when your bot has routes. You
+    | can override this behavior by setting this option to `false`.
     |
     */
 
