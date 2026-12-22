@@ -6,6 +6,7 @@ use Discord\Parts\Interactions\Interaction;
 use Discord\WebSockets\Event;
 use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Laracord\Commands\Middleware\Context;
 use Laracord\Commands\Middleware\Middleware;
 
@@ -107,7 +108,11 @@ trait HasInteractions
     protected function handleInteractions(): self
     {
         $this->discord->on(Event::INTERACTION_CREATE, function (Interaction $interaction) {
-            $id = $interaction->data->custom_id;
+            $id = $interaction->data?->custom_id;
+
+            if (blank($id)) {
+                return;
+            }
 
             $handlers = collect($this->getInteractions())
                 ->partition(fn ($route, $name) => ! Str::contains($name, '{'));
@@ -142,7 +147,7 @@ trait HasInteractions
 
             foreach ($requiredParameters as $index => $param) {
                 if (! Str::endsWith($param, '?') && (! isset($parameters[$index]) || $parameters[$index] === '')) {
-                    $this->bot->logger->error("Missing required parameter `{$param}` for interaction route `{$routeName}`.");
+                    $this->logger->error("Missing required parameter `{$param}` for interaction route `{$routeName}`.");
 
                     return;
                 }

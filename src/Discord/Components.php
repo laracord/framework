@@ -482,7 +482,7 @@ class Components
      */
     public function routePrefix(?string $routePrefix): self
     {
-        $this->routePrefix = Str::slug($routePrefix);
+        $this->routePrefix = $routePrefix;
 
         return $this;
     }
