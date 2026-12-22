@@ -78,7 +78,7 @@ class ListCommand extends BaseListCommand
      */
     protected function shouldHide(string $name, Command $command): bool
     {
-        if (defined('LARACORD_BINARY') && Str::startsWith($name, 'make:')) {
+        if (defined('LARACORD_BINARY') && Str::is(['make:*', 'test'], $name)) {
             return true;
         }
 

@@ -95,6 +95,7 @@ class BuildTest extends TestCase
         $this->assertStringContainsString('bot:boot', $output);
         $this->assertStringNotContainsString('bot:build', $output);
         $this->assertStringNotContainsString('make:', $output);
+        $this->assertStringNotContainsString('Run the application tests', $output);
     }
 
     public function test_the_application_runs_inside_of_the_build(): void
