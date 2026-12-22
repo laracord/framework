@@ -143,13 +143,13 @@ trait HasHttpServer
         $port = Str::after($this->httpAddress, ':');
 
         if (! filter_var($host, FILTER_VALIDATE_IP)) {
-            $this->logger->error('Invalid HTTP server address');
+            $this->getLogger()->error('Invalid HTTP server address');
 
             return null;
         }
 
         if ($port > 65535 || $port < 1) {
-            $this->logger->error('Invalid HTTP server port');
+            $this->getLogger()->error('Invalid HTTP server port');
 
             return null;
         }

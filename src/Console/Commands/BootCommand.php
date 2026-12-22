@@ -3,6 +3,7 @@
 namespace Laracord\Console\Commands;
 
 use Laracord\Laracord;
+use Throwable;
 
 class BootCommand extends Command
 {
@@ -27,7 +28,7 @@ class BootCommand extends Command
     /**
      * Execute the console command.
      */
-    public function handle(Laracord $bot): void
+    public function handle(Laracord $bot): int
     {
         if (! $this->option('no-migrate')) {
             $this->callSilent('migrate', ['--force' => true]);
@@ -50,6 +51,18 @@ class BootCommand extends Command
             }
         }
 
-        $bot->boot();
+        try {
+            $bot->boot();
+        } catch (Throwable $e) {
+            if (! $bot->console()) {
+                throw $e;
+            }
+
+            report($e);
+
+            return static::FAILURE;
+        }
+
+        return static::SUCCESS;
     }
 }

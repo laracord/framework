@@ -68,9 +68,15 @@ class Laracord
         $this->registerLogger();
         $this->registerSignalHandlers();
 
-        rescue(fn () => $this->handleBoot());
+        try {
+            $this->handleBoot();
 
-        $this->booted = true;
+            $this->discord->run();
+        } catch (Throwable $e) {
+            $this->stopLoop();
+
+            throw $e;
+        }
     }
 
     /**
@@ -83,17 +89,18 @@ class Laracord
         $this->callHook(Hook::BEFORE_BOOT);
 
         $this->discord->on('init', function () {
-            $this
-                ->bootApplicationCommands()
-                ->bootCommands()
-                ->bootEvents()
-                ->bootTasks()
-                ->bootHttpServer()
-                ->handleInteractions();
+            rescue(fn () => $this->bootApplicationCommands());
+            rescue(fn () => $this->bootCommands());
+            rescue(fn () => $this->bootEvents());
+            rescue(fn () => $this->bootTasks());
+            rescue(fn () => $this->bootHttpServer());
+            rescue(fn () => $this->handleInteractions());
 
-            $this->callHook(Hook::AFTER_BOOT);
+            $this->booted = true;
 
-            $this->getLoop()->addTimer(1, function () {
+            rescue(fn () => $this->callHook(Hook::AFTER_BOOT));
+
+            $this->getLoop()->addTimer(1, fn () => rescue(function () {
                 $status = $this
                     ->getStatus()
                     ->map(fn ($count, $type) => "<fg=blue>{$count}</> {$type}")
@@ -114,10 +121,8 @@ class Laracord
                     ->showInvite();
 
                 $this->console->newLine()->showPrompt();
-            });
+            }));
         });
-
-        $this->discord->run();
     }
 
     /**
@@ -125,17 +130,13 @@ class Laracord
      */
     public function shutdown(int $code = 0): void
     {
-        $this->callHook(Hook::BEFORE_SHUTDOWN);
+        rescue(fn () => $this->callHook(Hook::BEFORE_SHUTDOWN));
+        rescue(fn () => $this->httpServer?->shutdown());
+        rescue(fn () => $this->discord?->close(closeLoop: false));
 
-        if ($this->httpServer) {
-            $this->httpServer()->shutdown();
-        }
+        $this->getLogger()->info("<fg=blue>{$this->getName()}</> is shutting down.");
 
-        $this->discord?->close(closeLoop: false);
-
-        $this->logger->info("<fg=blue>{$this->getName()}</> is shutting down.");
-
-        $this->getLoop()?->stop();
+        $this->stopLoop();
 
         exit($code);
     }
@@ -156,9 +157,11 @@ class Laracord
         $this->discord?->close(closeLoop: false);
         $this->discord = null;
 
+        $this->booted = false;
+
         $this->handleBoot();
 
-        $this->callHook(Hook::AFTER_RESTART);
+        $this->discord->once('init', fn () => rescue(fn () => $this->callHook(Hook::AFTER_RESTART)));
     }
 
     /**

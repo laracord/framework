@@ -18,7 +18,7 @@ trait HasLoop
     protected function registerSignalHandlers(): void
     {
         if (! extension_loaded('pcntl')) {
-            $this->logger->warning('The pcntl extension is not loaded. Signal handling is disabled.');
+            $this->getLogger()->warning('The pcntl extension is not loaded. Signal handling is disabled.');
 
             return;
         }
@@ -26,13 +26,13 @@ trait HasLoop
         $loop = $this->getLoop();
 
         $loop->addSignal(SIGINT, function () {
-            $this->logger->info('Received shutdown signal (SIGINT).');
+            $this->getLogger()->info('Received shutdown signal (SIGINT).');
 
             $this->shutdown();
         });
 
         $loop->addSignal(SIGTERM, function () {
-            $this->logger->info('Received shutdown signal (SIGTERM).');
+            $this->getLogger()->info('Received shutdown signal (SIGTERM).');
 
             $this->shutdown();
         });
@@ -44,5 +44,15 @@ trait HasLoop
     public function getLoop(): LoopInterface
     {
         return $this->app->make(LoopInterface::class);
+    }
+
+    /**
+     * Stop the event loop.
+     */
+    protected function stopLoop(): void
+    {
+        $this->getLoop()->stop();
+
+        Loop::stop();
     }
 }

@@ -17,18 +17,14 @@ trait HasLogger
      */
     protected function registerLogger(): void
     {
-        if ($this->logger) {
-            return;
-        }
-
-        $this->logger = $this->app->make(LoggerInterface::class);
+        $this->getLogger();
     }
 
     /**
      * Get the logger instance.
      */
-    public function getLogger(): ?LogManager
+    public function getLogger(): LogManager
     {
-        return $this->logger;
+        return $this->logger ??= $this->app->make(LoggerInterface::class);
     }
 }

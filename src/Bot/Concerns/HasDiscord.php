@@ -91,7 +91,11 @@ trait HasDiscord
         $token = config('discord.token');
 
         if (! $token) {
-            $this->logger->error('You must provide a Discord bot token.');
+            $this->registerConsole();
+
+            $this->getLogger()->error('You must provide a Discord bot token.');
+
+            $this->stopLoop();
 
             exit(1);
         }

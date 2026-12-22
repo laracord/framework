@@ -37,6 +37,7 @@ use Laracord\Http\Providers\RouteServiceProvider;
 use Laravel\Tinker\TinkerServiceProvider;
 use LaravelZero\Framework\Components\Database\Provider as DatabaseProvider;
 use LaravelZero\Framework\Components\Log\Provider as LogProvider;
+use Psr\Log\NullLogger;
 use React\EventLoop\Loop;
 use React\EventLoop\LoopInterface;
 use React\Stream\CompositeStream;
@@ -82,6 +83,8 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
      */
     public function register()
     {
+        $this->app->singletonIf('log', NullLogger::class);
+
         $storage = env('STORAGE_PATH', laracord_path('storage', basePath: false));
 
         $this->app->useStoragePath($storage);
