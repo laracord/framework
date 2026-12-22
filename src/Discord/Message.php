@@ -962,9 +962,9 @@ class Message
     /**
      * Add a field to the message.
      */
-    public function field(string $name, mixed $value, bool $inline = true, bool $condition = false): self
+    public function field(string $name, mixed $value, bool $inline = true, bool $hidden = false): self
     {
-        if ($condition) {
+        if ($hidden) {
             return $this;
         }
 
@@ -980,9 +980,9 @@ class Message
     /**
      * Add a code field to the message.
      */
-    public function codeField(string $name, string $value, string $language = 'php', bool $condition = false): self
+    public function codeField(string $name, string $value, string $language = 'php', bool $hidden = false): self
     {
-        if ($condition) {
+        if ($hidden) {
             return $this;
         }
 

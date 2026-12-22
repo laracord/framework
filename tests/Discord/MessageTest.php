@@ -86,6 +86,16 @@ class MessageTest extends TestCase
         $this->assertSame(['1', '2', "```php\necho 1;\n```"], array_column($embed['fields'], 'value'));
     }
 
+    public function test_fields_can_be_hidden(): void
+    {
+        $message = $this->message()
+            ->field('One', 1)
+            ->field('Two', 2, hidden: true)
+            ->codeField('Three', '3', hidden: true);
+
+        $this->assertSame(['One'], array_column($this->payload($message)['embeds'][0]['fields'], 'name'));
+    }
+
     public function test_messages_do_not_share_state(): void
     {
         MessageFacade::content('One')->title('Title')->button('Button', id: 'button');
