@@ -17,6 +17,6 @@ trait HasHandler
             throw new Exception("{$class} must implement a handle method.");
         }
 
-        return rescue(fn () => $this->bot->app->call([$this, 'handle'], $parameters));
+        return rescue(fn () => $this->bot()->app->call([$this, 'handle'], $parameters));
     }
 }

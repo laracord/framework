@@ -3,6 +3,7 @@
 namespace Laracord\Bot\Concerns;
 
 use Discord\Parts\Channel\Message;
+use Exception;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -119,7 +120,9 @@ trait HasCommands
         }
 
         if (! is_subclass_of($command, Command::class)) {
-            throw new InvalidArgumentException("Class [{$command}] is not a valid command.");
+            $class = $command::class;
+
+            throw new InvalidArgumentException("Class [{$class}] is not a valid command.");
         }
 
         if (! $command->isEnabled()) {

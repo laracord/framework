@@ -23,7 +23,7 @@ trait HasTasks
                 continue;
             }
 
-            $this->tasks[$task::class] = $task->boot();
+            rescue(fn () => $task->boot());
         }
 
         $this->callHook(Hook::AFTER_TASKS_REGISTERED);

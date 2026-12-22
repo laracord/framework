@@ -59,7 +59,9 @@ trait HasConsole
         }
 
         if (! is_subclass_of($prompt, Prompt::class)) {
-            throw new InvalidArgumentException("Class [{$prompt}] is not a valid prompt.");
+            $class = $prompt::class;
+
+            throw new InvalidArgumentException("Class [{$class}] is not a valid prompt.");
         }
 
         $this->prompts[$prompt::class] = $prompt;

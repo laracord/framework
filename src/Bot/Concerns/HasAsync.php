@@ -6,6 +6,7 @@ use Exception;
 use React\EventLoop\LoopInterface;
 use React\Promise\Promise;
 use React\Promise\PromiseInterface;
+use Throwable;
 
 trait HasAsync
 {
@@ -22,7 +23,7 @@ trait HasAsync
             $loop->futureTick(function () use ($callback, $resolve, $reject) {
                 try {
                     $resolve($callback());
-                } catch (Exception $e) {
+                } catch (Throwable $e) {
                     $reject($e);
                 }
             });

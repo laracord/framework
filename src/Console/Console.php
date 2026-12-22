@@ -13,9 +13,11 @@ use InvalidArgumentException;
 use Laracord\Console\Concerns\WithLog;
 use React\Stream\DuplexStreamInterface;
 use React\Stream\WritableStreamInterface;
+use Symfony\Component\Console\Exception\ExceptionInterface as ConsoleException;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Throwable;
 
 class Console
 {
@@ -59,10 +61,10 @@ class Console
             $output = new OutputStyle($input, $output);
         }
 
-        $this->components = $this->laravel->make(Factory::class, ['output' => $this->output]);
-
         $this->output = $output;
         $this->input = $input;
+
+        $this->components = $this->laravel->make(Factory::class, ['output' => $this->output]);
 
         $this->stdio->on('data', fn (string $data) => $this->handle(trim($data)));
         $this->stdio->on('end', fn () => $this->handle('shutdown'));
@@ -89,19 +91,13 @@ class Console
 
         [$command, $input] = explode(' ', $command, 2) + [1 => ''];
 
-        $input = new StringInput($input);
-
         try {
-            $command = $this->resolveCommand($command);
-        } catch (InvalidArgumentException $e) {
+            $this->resolveCommand($command)->run(new StringInput($input), $this->output);
+        } catch (InvalidArgumentException|ConsoleException $e) {
             logger()->error($e->getMessage());
-
-            $this->showPrompt();
-
-            return;
+        } catch (Throwable $e) {
+            report($e);
         }
-
-        $command->run($input, $this->output);
 
         $this->showPrompt();
     }

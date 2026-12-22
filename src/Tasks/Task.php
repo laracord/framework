@@ -69,7 +69,7 @@ abstract class Task implements TaskContract
         );
 
         if ($this->eager) {
-            $this->bot->getLoop()->futureTick(fn () => $this->resolveHandler());
+            $this->bot()->getLoop()->futureTick(fn () => $this->resolveHandler());
         }
 
         $this->bot()->logger->info("The <fg=blue>{$this->getName()}</> task has been booted.");

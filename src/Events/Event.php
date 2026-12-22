@@ -58,7 +58,7 @@ abstract class Event
             return $this;
         }
 
-        $this->discord()->on($this->getHandler(), [$this, 'handle']);
+        $this->discord()->on($this->getHandler(), fn (...$arguments) => rescue(fn () => $this->handle(...$arguments)));
 
         return $this;
     }
