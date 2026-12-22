@@ -3,6 +3,8 @@
 namespace Laracord\Discord;
 
 use Discord\Builders\Components\ActionRow;
+use Discord\Builders\Components\Interactive;
+use Discord\Builders\Components\Label;
 use Discord\Builders\Components\TextInput;
 use Discord\Parts\Interactions\Interaction;
 use Exception;
@@ -43,7 +45,7 @@ class Modal
      */
     public function __construct(?string $title = null, ?Interaction $interaction = null)
     {
-        $this->title = $title;
+        $this->title = $title ?? '';
         $this->interaction = $interaction;
     }
 
@@ -107,15 +109,14 @@ class Modal
         ?string $value = null,
         bool $required = false
     ): self {
-        $this->components[] = TextInput::new($label, TextInput::STYLE_SHORT)
-            ->setCustomId($key ?? Str::camel($label))
+        $input = TextInput::new(style: TextInput::STYLE_SHORT)
             ->setMinLength($minLength)
             ->setMaxLength($maxLength)
             ->setPlaceholder($placeholder)
             ->setValue($value)
             ->setRequired($required);
 
-        return $this;
+        return $this->addInput($label, $input, $key);
     }
 
     /**
@@ -130,13 +131,24 @@ class Modal
         ?string $value = null,
         bool $required = false
     ): self {
-        $this->components[] = TextInput::new($label, TextInput::STYLE_PARAGRAPH)
-            ->setCustomId($key ?? Str::camel($label))
+        $input = TextInput::new(style: TextInput::STYLE_PARAGRAPH)
             ->setMinLength($minLength)
             ->setMaxLength($maxLength)
             ->setPlaceholder($placeholder)
             ->setValue($value)
             ->setRequired($required);
+
+        return $this->addInput($label, $input, $key);
+    }
+
+    /**
+     * Add a labeled input to the modal.
+     */
+    protected function addInput(string $label, Interactive $input, ?string $key): self
+    {
+        $input->setCustomId($key ?? Str::camel($label));
+
+        $this->components[] = Label::new($label, $input);
 
         return $this;
     }
@@ -146,7 +158,11 @@ class Modal
      */
     public function show(?Interaction $interaction = null): PromiseInterface
     {
-        $interaction = $interaction ?? $this->interaction;
+        $interaction ??= $this->interaction;
+
+        if (! $interaction) {
+            throw new Exception('You must provide an interaction to show the modal.');
+        }
 
         return $interaction->showModal(
             $this->getTitle(),
@@ -162,7 +178,10 @@ class Modal
     public function getComponents(): array
     {
         $components = collect($this->components)
-            ->map(fn ($component) => ActionRow::new()->addComponent($component));
+            ->map(fn ($component) => $component instanceof Interactive
+                ? ActionRow::new()->addComponent($component)
+                : $component
+            );
 
         if ($components->isEmpty()) {
             throw new Exception('The modal must have at least one component.');
