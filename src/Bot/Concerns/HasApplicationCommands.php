@@ -129,10 +129,6 @@ trait HasApplicationCommands
             $created->each(fn ($command) => $this->registerApplicationCommand($command['state']));
         }
 
-        if ($registered->isEmpty()) {
-            return $this;
-        }
-
         $registered->each(function ($command, $name) {
             $this->registerInteractions($name, $command['state']->interactions());
 

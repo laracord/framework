@@ -7,6 +7,7 @@ use Discord\WebSockets\Event;
 use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Laracord\Bot\Hook;
 use Laracord\Commands\Middleware\Context;
 use Laracord\Commands\Middleware\Middleware;
 
@@ -161,6 +162,8 @@ trait HasInteractions
                 fn ($interaction) => $route($interaction, ...$parameters)
             ));
         });
+
+        $this->callHook(Hook::AFTER_INTERACTIONS_REGISTERED);
 
         return $this;
     }

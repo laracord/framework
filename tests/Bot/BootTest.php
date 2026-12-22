@@ -5,6 +5,7 @@ namespace Laracord\Tests\Bot;
 use Discord\WebSockets\Op;
 use Error;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Route;
 use Laracord\Bot\Hook;
 use Laracord\Laracord;
 use Laracord\Tests\Fixtures\Tasks\Counter;
@@ -62,6 +63,34 @@ class BootTest extends TestCase
 
         $this->assertTrue($bot->isBooted());
         $this->assertTrue($bot->getTask('Counter')->isBooted());
+    }
+
+    public function test_hooks_are_called_while_booting(): void
+    {
+        config(['discord.http' => ':8080']);
+
+        $hooks = [];
+
+        $this->boot(function (Laracord $bot) use (&$hooks) {
+            foreach (Hook::cases() as $hook) {
+                $bot->registerHook($hook, function () use (&$hooks, $hook) {
+                    $hooks[] = $hook;
+                });
+            }
+
+            return $bot->withRoutes(fn () => Route::get('/', fn () => 'Hello world!'));
+        });
+
+        $this->assertSame([
+            Hook::BEFORE_BOOT,
+            Hook::AFTER_APPLICATION_COMMANDS_REGISTERED,
+            Hook::AFTER_COMMANDS_REGISTERED,
+            Hook::AFTER_EVENTS_REGISTERED,
+            Hook::AFTER_TASKS_REGISTERED,
+            Hook::AFTER_HTTP_SERVER_START,
+            Hook::AFTER_INTERACTIONS_REGISTERED,
+            Hook::AFTER_BOOT,
+        ], $hooks);
     }
 
     public function test_the_bot_can_be_restarted(): void
