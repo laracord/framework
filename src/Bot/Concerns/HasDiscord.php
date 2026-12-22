@@ -171,6 +171,7 @@ trait HasDiscord
         }
 
         return $this->options = [
+            'disableVoiceClient' => true,
             ...config('discord.options', []),
             ...$options,
         ];

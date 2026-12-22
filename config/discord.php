@@ -63,6 +63,7 @@ return [
         'loadAllMembers' => true,
         'storeMessages' => false,
         'retrieveBans' => false,
+        'disableVoiceClient' => true,
     ],
 
     /*
