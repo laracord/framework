@@ -3,12 +3,14 @@
 namespace Laracord;
 
 use Illuminate\Auth\AuthServiceProvider;
+use Illuminate\Cache\Repository;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Contracts\Http\Kernel as KernelContract;
 use Illuminate\Cookie\CookieServiceProvider;
 use Illuminate\Encryption\EncryptionServiceProvider;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Console\PackageDiscoverCommand;
@@ -20,11 +22,9 @@ use Illuminate\Queue\QueueServiceProvider;
 use Illuminate\Routing\RoutingServiceProvider;
 use Illuminate\Session\SessionServiceProvider;
 use Illuminate\Support\AggregateServiceProvider;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Translation\TranslationServiceProvider;
 use Illuminate\Validation\ValidationServiceProvider;
 use Illuminate\View\ViewServiceProvider;
@@ -351,10 +351,10 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
      */
     protected function registerMacros(): void
     {
-        Cache::macro('getAsync', fn (string $key) => Laracord::handleAsync(fn () => Cache::get($key)));
-        Cache::macro('putAsync', fn (string $key, mixed $value, int $seconds) => Laracord::handleAsync(fn () => Cache::put($key, $value, $seconds)));
-        Cache::macro('rememberAsync', fn (string $key, int $seconds, callable $callback) => Laracord::handleAsync(fn () => Cache::remember($key, $seconds, $callback)));
-        Cache::macro('rememberForeverAsync', fn (string $key, callable $callback) => Laracord::handleAsync(fn () => Cache::rememberForever($key, $callback)));
+        Repository::macro('getAsync', fn (string $key) => Laracord::handleAsync(fn () => $this->get($key)));
+        Repository::macro('putAsync', fn (string $key, mixed $value, int $seconds) => Laracord::handleAsync(fn () => $this->put($key, $value, $seconds)));
+        Repository::macro('rememberAsync', fn (string $key, int $seconds, callable $callback) => Laracord::handleAsync(fn () => $this->remember($key, $seconds, $callback)));
+        Repository::macro('rememberForeverAsync', fn (string $key, callable $callback) => Laracord::handleAsync(fn () => $this->rememberForever($key, $callback)));
 
         Http::macro('getAsync', fn (string $url, array|string|null $query = []) => Laracord::handleAsync(fn () => Http::get($url, $query)));
         Http::macro('postAsync', fn (string $url, array $data = []) => Laracord::handleAsync(fn () => Http::post($url, $data)));
@@ -362,8 +362,8 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
         File::macro('getAsync', fn (string $path) => Laracord::handleAsync(fn () => File::get($path)));
         File::macro('putAsync', fn (string $path, mixed $contents) => Laracord::handleAsync(fn () => File::put($path, $contents)));
 
-        Storage::macro('getAsync', fn (string $path) => Laracord::handleAsync(fn () => Storage::get($path)));
-        Storage::macro('putAsync', fn (string $path, mixed $contents) => Laracord::handleAsync(fn () => Storage::put($path, $contents)));
+        FilesystemAdapter::macro('getAsync', fn (string $path) => Laracord::handleAsync(fn () => $this->get($path)));
+        FilesystemAdapter::macro('putAsync', fn (string $path, mixed $contents) => Laracord::handleAsync(fn () => $this->put($path, $contents)));
 
         Date::macro('toDiscord', function (string $format = 'R') {
             $format = match ($format) {
