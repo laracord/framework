@@ -2,26 +2,54 @@
 
 namespace Laracord\Console;
 
-use LaravelZero\Framework\Kernel as BaseKernel;
-use Psr\Log\NullLogger;
-use Throwable;
+use Composer\InstalledVersions;
+use Illuminate\Console\Application as Artisan;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Foundation\Console\Kernel as BaseKernel;
+use Illuminate\Support\Str;
+use Laracord\Console\Commands\ListCommand;
 
 class Kernel extends BaseKernel
 {
     /**
-     * Handle an incoming console command.
+     * {@inheritdoc}
      */
-    public function handle($input, $output = null)
+    public function __construct(Application $app, Dispatcher $events)
     {
-        $this->app->singletonIf('log', NullLogger::class);
-
-        try {
-            return parent::handle($input, $output);
-        } catch (Throwable $e) {
-            $this->reportException($e);
-            $this->renderException($output, $e);
-
-            return 1;
+        if (! defined('ARTISAN_BINARY')) {
+            define('ARTISAN_BINARY', 'laracord');
         }
+
+        parent::__construct($app, $events);
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function getArtisan(): Artisan
+    {
+        if ($this->artisan) {
+            return $this->artisan;
+        }
+
+        $version = InstalledVersions::getRootPackage()['pretty_version'];
+
+        $artisan = parent::getArtisan();
+
+        $artisan->setName($this->app['config']['app.name']);
+        $artisan->setVersion(Str::before($version, '+'));
+        $artisan->setDefaultCommand('bot:boot');
+        $artisan->add(new ListCommand);
+
+        return $artisan;
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function shouldDiscoverCommands(): bool
+    {
+        return true;
     }
 }

@@ -4,7 +4,9 @@ namespace Laracord\Bot\Concerns;
 
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Laracord\Bot\Hook;
 use Laracord\Http\Controllers\LoginController;
@@ -43,6 +45,24 @@ trait HasHttpServer
     }
 
     /**
+     * Get the registered routes.
+     */
+    public function getRoutes(): Collection
+    {
+        return collect($this->app->make('router')->getRoutes()->getRoutes())
+            ->reject(fn (Route $route) => $route->named('sanctum.*'))
+            ->values();
+    }
+
+    /**
+     * Determine if any routes are registered.
+     */
+    public function hasRoutes(): bool
+    {
+        return $this->getRoutes()->isNotEmpty();
+    }
+
+    /**
      * Allow users to log in with Discord.
      */
     public function withLogin(string $redirect = '/'): self
@@ -64,7 +84,7 @@ trait HasHttpServer
      */
     public function withMiddleware(?callable $callback = null): self
     {
-        /** @var \Laracord\Http\Kernel $kernel */
+        /** @var \Illuminate\Foundation\Http\Kernel $kernel */
         $kernel = $this->app->make(Kernel::class);
 
         /** @var Middleware $middleware */

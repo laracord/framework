@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laracord\Bot\Hook;
 use Laracord\Http\Handlers\StaticFileHandler;
@@ -88,7 +87,7 @@ class HttpServer
      */
     public function boot(): self
     {
-        if (! $this->getAddress() || ! Route::getRoutes()->getRoutes()) {
+        if (! $this->getAddress() || ! $this->bot->hasRoutes()) {
             return $this;
         }
 
@@ -207,7 +206,6 @@ class HttpServer
 
         $this->bot->app->instance('request', $request);
 
-        /** @var \Laracord\Http\Kernel $kernel */
         $kernel = $this->bot->app->make(Kernel::class);
 
         try {

@@ -5,7 +5,6 @@ namespace Laracord;
 use Carbon\Carbon;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laracord\Bot\Concerns;
 use Laracord\Bot\Hook;
@@ -179,7 +178,7 @@ class Laracord
             'event' => count($this->events),
             'task' => count($this->tasks),
             'interaction' => count($this->interactions),
-            'route' => count(Route::getRoutes()->getRoutes()),
+            'route' => $this->getRoutes()->count(),
         ])->filter()->mapWithKeys(fn ($count, $type) => [Str::plural($type, $count) => $count]);
     }
 

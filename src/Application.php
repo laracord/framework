@@ -3,19 +3,51 @@
 namespace Laracord;
 
 use Illuminate\Contracts\Console\Kernel as KernelContract;
-use Illuminate\Foundation\Application as FoundationApplication;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Application as BaseApplication;
+use Illuminate\Foundation\Bootstrap\LoadConfiguration as BaseLoadConfiguration;
 use Illuminate\Foundation\Configuration\ApplicationBuilder;
+use Illuminate\Support\Env;
 use Laracord\Console\Kernel;
-use LaravelZero\Framework\Application as BaseApplication;
+use Laracord\Foundation\LoadConfiguration;
 
 class Application extends BaseApplication
 {
+    /**
+     * The default environment variables.
+     */
+    protected array $defaults = [
+        'APP_NAME' => 'Laracord',
+        'CACHE_STORE' => 'file',
+        'LOG_STACK' => 'laracord',
+        'QUEUE_CONNECTION' => 'sync',
+        'SESSION_DRIVER' => 'cookie',
+    ];
+
+    /**
+     * {@inheritdoc}
+     */
+    public function __construct($basePath = null)
+    {
+        parent::__construct($basePath);
+
+        $this->bind(BaseLoadConfiguration::class, LoadConfiguration::class);
+
+        $this->afterLoadingEnvironment(function () {
+            $this->useStoragePath(Env::get('STORAGE_PATH', laracord_path('storage', basePath: false)));
+
+            $this->setDefaultEnvironment();
+            $this->createDirectories($files = new Filesystem);
+            $this->prepareCache($files);
+        });
+    }
+
     /**
      * {@inheritdoc}
      */
     public static function configure(?string $basePath = null): ApplicationBuilder
     {
-        $builder = parent::configure($basePath);
+        $builder = parent::configure($basePath)->withExceptions();
 
         $builder->create()->singleton(KernelContract::class, Kernel::class);
 
@@ -23,10 +55,64 @@ class Application extends BaseApplication
     }
 
     /**
+     * Set the default environment variables.
+     */
+    protected function setDefaultEnvironment(): void
+    {
+        $environment = Env::getRepository();
+
+        foreach ($this->defaults as $name => $value) {
+            if (! $environment->has($name)) {
+                $environment->set($name, $value);
+            }
+        }
+    }
+
+    /**
      * {@inheritdoc}
      */
-    public function abort($code, $message = '', array $headers = []): void
+    protected function normalizeCachePath($key, $default): string
     {
-        FoundationApplication::abort($code, $message, $headers);
+        return Env::get($key) === null
+            ? laracord_path('cache/bootstrap/'.basename($default))
+            : parent::normalizeCachePath($key, $default);
+    }
+
+    /**
+     * Create the application directories.
+     */
+    protected function createDirectories(Filesystem $files): void
+    {
+        $files->ensureDirectoryExists($this->storagePath());
+        $files->ensureDirectoryExists(laracord_path('sessions'));
+    }
+
+    /**
+     * Prepare the cache for the installed version of the application.
+     */
+    protected function prepareCache(Filesystem $files): void
+    {
+        $version = $this->getInstalledVersion($files);
+        $path = laracord_path('cache/bootstrap/version');
+
+        if ($files->exists($path) && $files->get($path) === $version) {
+            return;
+        }
+
+        $files->deleteDirectory(laracord_path('cache/bootstrap'));
+        $files->deleteDirectory(laracord_path('cache/views'));
+
+        $files->ensureDirectoryExists(dirname($path));
+        $files->put($path, $version);
+    }
+
+    /**
+     * Get the installed version of the application.
+     */
+    protected function getInstalledVersion(Filesystem $files): string
+    {
+        $path = $this->basePath('vendor/composer/installed.json');
+
+        return $files->exists($path) ? (string) $files->lastModified($path) : '';
     }
 }

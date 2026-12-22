@@ -18,7 +18,7 @@ Build functional, elegant bots harnessing the full power of [Laravel](https://la
 
 ## Features
 
-- ⚡️ Out of the box support for databases, caching, and many other Laravel features thanks to [Laravel Zero](https://laravel-zero.com/).
+- ⚡️ Out of the box support for databases, caching, and many other features thanks to [Laravel](https://laravel.com/).
 - 🚀 Instantly generate working bot [commands](https://laracord.com/docs/commands) and [event listeners](https://laracord.com/docs/events) with 0 knowledge.
 - 🧑‍💻 Automatic handling of registering/updating/unregistering application [slash commands](https://laracord.com/docs/slash-commands).
 - 🚚 Easy to use [interaction routing](https://laracord.com/docs/interactions) for persistence on message buttons and actions.
