@@ -15,15 +15,15 @@ class AuthorizeToken
      */
     public function handle(Request $request, Closure $next)
     {
-        $token = $request->bearerToken() ?? $request->get('token');
+        $token = $request->bearerToken() ?? $request->input('token');
 
-        if (! $token) {
+        if (! $token || ! is_string($token)) {
             return response()->json(['message' => 'You must specify a token.'], 401);
         }
 
         $token = PersonalAccessToken::findToken($token);
 
-        if (! $token || ! $token->can('http')) {
+        if (! $token?->tokenable || ! $token->can('http') || $token->expires_at?->isPast()) {
             return response()->json(['message' => 'You are not authorized.'], 403);
         }
 
