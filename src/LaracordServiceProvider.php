@@ -189,11 +189,12 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
         $this->app->singleton(Console::class, function () {
             $loop = $this->app->make(LoopInterface::class);
 
-            $stdin = $this->createInputStream($loop);
             $stdout = $this->createOutputStream($loop);
 
             $console = new Console(
-                stdio: ! stream_isatty(STDIN) ? $stdout : new CompositeStream($stdin, $stdout),
+                stdio: stream_isatty(STDIN)
+                    ? new CompositeStream($this->createInputStream($loop), $stdout)
+                    : $stdout,
                 laravel: $this->app,
                 output: new ConsoleOutput,
                 input: new StringInput(''),
