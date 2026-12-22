@@ -301,12 +301,25 @@ class Modal
 
         return $interaction->showModal(
             $this->getTitle(),
-            $this->getId() ?? Str::camel($this->getTitle()),
+            $this->getCustomId(),
             $this->getComponents(),
             $this->submit
                 ? fn (Interaction $interaction, $components) => ($this->submit)($interaction, $components, $this->getValues($interaction))
                 : null
         );
+    }
+
+    /**
+     * Retrieve the modal custom ID.
+     */
+    protected function getCustomId(): string
+    {
+        $id = $this->getId() ?? Str::camel($this->getTitle());
+
+        // Prevent other open modals from handling the submission.
+        return $this->submit
+            ? Str::substr($id, 0, 83).'#'.Str::random(16)
+            : $id;
     }
 
     /**
