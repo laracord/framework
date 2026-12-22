@@ -114,6 +114,8 @@ class DriverFake implements DriverInterface
      */
     protected function recordMessage(string $name, array $data): ?array
     {
+        $deferred = $this->getDeferred($name);
+
         $edited = match (true) {
             Str::is('POST interactions/*', $name) => match ($data['type'] ?? null) {
                 Interaction::RESPONSE_TYPE_CHANNEL_MESSAGE_WITH_SOURCE => false,
@@ -121,7 +123,7 @@ class DriverFake implements DriverInterface
                 default => null,
             },
             Str::is(['POST channels/*/messages', 'POST webhooks/*'], $name) => false,
-            Str::is(['PATCH channels/*/messages/*', 'PATCH webhooks/*/messages/*'], $name) => ! $this->isDeferred($name),
+            Str::is(['PATCH channels/*/messages/*', 'PATCH webhooks/*/messages/*'], $name) => is_null($deferred),
             default => null,
         };
 
@@ -133,6 +135,10 @@ class DriverFake implements DriverInterface
             ...$this->createResponse($name, $data['data'] ?? $data),
             ...$this->getOriginal($name, $edited),
         ];
+
+        if (isset($deferred['flags'])) {
+            $message['flags'] = ($message['flags'] ?? 0) | $deferred['flags'];
+        }
 
         if (Str::is('* channels/*', $name)) {
             $message['channel_id'] = explode('/', $name)[1];
@@ -170,19 +176,23 @@ class DriverFake implements DriverInterface
     }
 
     /**
-     * Determine if the request sends the message of a deferred interaction.
+     * Retrieve the deferred response that is completed by the request.
      */
-    protected function isDeferred(string $name): bool
+    protected function getDeferred(string $name): ?array
     {
-        if (! Str::endsWith($name, '/@original') || $this->requests($name)->count() > 1) {
-            return false;
+        if (! Str::is('PATCH webhooks/*/messages/@original', $name) || $this->requests($name)->count() > 1) {
+            return null;
         }
 
         $token = explode('/', $name)[2];
 
-        return $this->requests("POST interactions/*/{$token}/callback")->contains(
+        $response = $this->requests("POST interactions/*/{$token}/callback")->firstWhere(
             'data.type', Interaction::RESPONSE_TYPE_DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE
         );
+
+        return $response
+            ? $response['data']['data'] ?? []
+            : null;
     }
 
     /**

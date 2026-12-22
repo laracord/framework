@@ -99,7 +99,17 @@ class MakesDiscordAssertionsTest extends TestCase
         $interaction->updateOriginalResponse($this->message('First')->build());
         $interaction->updateOriginalResponse($this->message('Second')->build());
 
-        $this->assertMessageSent('First')->assertMessageCount(1)->assertMessageEdited('Second');
+        $this->assertMessageSent('First', ephemeral: false)->assertMessageCount(1)->assertMessageEdited('Second');
+    }
+
+    public function test_deferred_messages_can_be_ephemeral(): void
+    {
+        $interaction = $this->interaction(Interaction::TYPE_APPLICATION_COMMAND);
+
+        $interaction->acknowledgeWithResponse(ephemeral: true);
+        $interaction->updateOriginalResponse($this->message('Hello')->build());
+
+        $this->assertMessageSent('Hello', ephemeral: true);
     }
 
     public function test_modals_can_be_asserted(): void
