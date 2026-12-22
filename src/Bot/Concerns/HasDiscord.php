@@ -198,11 +198,11 @@ trait HasDiscord
     }
 
     /**
-     * Build a mesage for Discord.
+     * Build a message for Discord.
      */
     public function message(string $content = ''): Message
     {
-        return clone app(Message::class)
+        return app(Message::class)
             ->content($content);
     }
 }

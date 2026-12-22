@@ -131,7 +131,7 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
                 config(['auth.providers.users.model' => $bot->getUserModel()]);
             }
 
-            $this->app->singleton(Message::class, fn () => Message::make($bot));
+            $this->app->bind(Message::class, fn () => Message::make($bot));
 
             return $this->bot($bot);
         }));

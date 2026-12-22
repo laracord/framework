@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Facade;
 /**
  * @see \Laracord\Discord\Message
  *
- * @method static \Laracord\Discord\Message make(?Laracord $bot)
+ * @method static \Laracord\Discord\Message make(?\Laracord\Laracord $bot)
  * @method static \Discord\Builders\MessageBuilder build()
  * @method static \React\Promise\PromiseInterface|null send(mixed $destination = null)
  * @method static \React\Promise\PromiseInterface|null sendTo(mixed $user)
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Laracord\Discord\Message body(string $body = '')
  * @method static \Laracord\Discord\Message file(string $input = '', ?string $filename = null)
  * @method static \Laracord\Discord\Message filePath(string $path, ?string $filename = null)
- * @method static \Laracord\Discord\Message color(string $color)
+ * @method static \Laracord\Discord\Message color(int|string $color)
  * @method static \Laracord\Discord\Message success()
  * @method static \Laracord\Discord\Message error()
  * @method static \Laracord\Discord\Message warning()
@@ -50,9 +50,9 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Laracord\Discord\Message codeField(string $name, string $value, string $language = 'php', bool $condition = false)
  * @method static \Laracord\Discord\Message clearFields()
  * @method static \Laracord\Discord\Message components(array $components)
- * @method static \Laracord\Discord\Message select(array $items = [], ?callable $listener = null, ?string $placeholder = null, ?string $id = null, bool $disabled = false, bool $hidden = false, int $minValues = 1, int $maxValues = 1, ?string $type = null, ?string $route = null, ?array $options = [])
+ * @method static \Laracord\Discord\Message select(array $items = [], ?callable $listener = null, ?string $placeholder = null, ?string $id = null, bool $disabled = false, bool $hidden = false, int $minValues = 1, int $maxValues = 1, ?string $type = null, ?string $route = null, ?array $options = [], ?array $defaults = null)
  * @method static \Laracord\Discord\Message clearSelects()
- * @method static \Laracord\Discord\Message button(string $label, mixed $value = null, mixed $emoji = null, ?string $style = null, bool $disabled = false, bool $hidden = false, ?string $id = null, ?string $route = null, array $options = [])
+ * @method static \Laracord\Discord\Message button(string $label, mixed $value = null, mixed $emoji = null, string|int|null $style = null, bool $disabled = false, bool $hidden = false, ?string $id = null, ?string $route = null, array $options = [])
  * @method static \Laracord\Discord\Message buttons(array $buttons)
  * @method static \Laracord\Discord\Message clearButtons()
  * @method static \Laracord\Discord\Message poll(string $question, array $answers, int $duration = 24, bool $multiselect = false)
@@ -60,6 +60,11 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Laracord\Discord\Message withEmbed(\Discord\Builders\MessageBuilder|\Laracord\Discord\Message $builder)
  * @method static \Laracord\Discord\Message withEmbeds(array $builders)
  * @method static \Laracord\Discord\Message clearEmbeds()
+ * @method static \Laracord\Discord\Message addComponent(mixed $component)
+ * @method static \Laracord\Discord\Message addComponents(array $components)
+ * @method static \Laracord\Discord\Message withComponents(\Laracord\Discord\Components|callable $components)
+ * @method static \Laracord\Discord\Message clearComponents()
+ * @method static \Laracord\Discord\Message flags(int $flags)
  * @method static \Laracord\Discord\Message routePrefix(?string $routePrefix)
  * @method static bool hasContent()
  * @method static bool hasFiles()
@@ -68,14 +73,22 @@ use Illuminate\Support\Facades\Facade;
  * @method static bool hasButtons()
  * @method static bool hasPoll()
  * @method static bool hasEmbeds()
+ * @method static bool hasComponents()
  * @method static ?string getRoutePrefix()
  * @method static array getEmbed()
  * @method static array getComponents()
  * @method static array getButtons()
- * @method static \Discord\Parts\Channel\Channel getChannel()
+ * @method static \Discord\Parts\Channel\Channel|\Discord\Parts\Channel\Thread\Thread getChannel()
  */
 class Message extends Facade
 {
+    /**
+     * Indicates if the resolved instance should be cached.
+     *
+     * @var bool
+     */
+    protected static $cached = false;
+
     /**
      * Get the registered name of the component.
      *

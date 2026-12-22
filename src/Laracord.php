@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laracord\Bot\Concerns;
 use Laracord\Bot\Hook;
+use Laracord\Discord\Message;
 use Throwable;
 
 use function React\Promise\set_rejection_handler;
@@ -158,6 +159,8 @@ class Laracord
         $this->discord = null;
 
         $this->booted = false;
+
+        Message::flushWebhooks();
 
         $this->handleBoot();
 

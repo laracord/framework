@@ -112,7 +112,7 @@ abstract class AbstractCommand
      */
     public function message($content = '')
     {
-        return clone app(Message::class)
+        return app(Message::class)
             ->content($content)
             ->routePrefix($this->getName());
     }
