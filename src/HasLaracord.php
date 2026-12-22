@@ -17,7 +17,7 @@ trait HasLaracord
     /**
      * Retrieve the bot instance.
      */
-    public function bot(): Laracord
+    protected function bot(): Laracord
     {
         if ($this->bot) {
             return $this->bot;
@@ -29,7 +29,7 @@ trait HasLaracord
     /**
      * Retrieve the Discord instance.
      */
-    public function discord(): Discord
+    protected function discord(): Discord
     {
         return $this->bot()->discord();
     }
@@ -37,7 +37,7 @@ trait HasLaracord
     /**
      * Retrieve the console instance.
      */
-    public function console(): Console
+    protected function console(): Console
     {
         return $this->bot()->console();
     }
@@ -45,7 +45,7 @@ trait HasLaracord
     /**
      * Retrieve the logger instance.
      */
-    public function logger(): LogManager
+    protected function logger(): LogManager
     {
         return $this->bot()->getLogger();
     }
@@ -56,7 +56,7 @@ trait HasLaracord
      * @param  string  $content
      * @return Message
      */
-    public function message($content = '')
+    protected function message($content = '')
     {
         return app(Message::class)
             ->content($content);
