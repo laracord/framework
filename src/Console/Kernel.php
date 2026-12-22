@@ -9,6 +9,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\Console\Kernel as BaseKernel;
 use Illuminate\Support\Str;
 use Laracord\Console\Commands\ListCommand;
+use Laracord\Console\Commands\TestMakeCommand;
 use SplFileInfo;
 
 class Kernel extends BaseKernel
@@ -42,6 +43,7 @@ class Kernel extends BaseKernel
         $artisan->setVersion(Str::before($version, '+'));
         $artisan->setDefaultCommand('bot:boot');
         $artisan->add(new ListCommand);
+        $artisan->add($this->app->make(TestMakeCommand::class));
 
         return $artisan;
     }

@@ -108,6 +108,36 @@ class GeneratorsTest extends TestCase
         $this->assertCount(1, glob("{$this->basePath}/database/migrations/*_create_posts_table.php"));
     }
 
+    #[DataProvider('stubs')]
+    public function test_tests_are_generated(string $class, array $options, string $contents): void
+    {
+        $this->generate('make:test', $class, $options);
+
+        $this->assertStringContainsString($contents, File::get("{$this->basePath}/tests/{$class}.php"));
+    }
+
+    /**
+     * The test stubs.
+     */
+    public static function stubs(): array
+    {
+        return [
+            'feature' => ['Feature/HelloTest', [], "\$this->say('!ping')"],
+            'pest' => ['Feature/HelloTest', ['--pest' => true], "\$this->say('!ping')"],
+            'unit' => ['Unit/HelloTest', ['--unit' => true], 'use PHPUnit\Framework\TestCase;'],
+        ];
+    }
+
+    public function test_the_test_stub_can_be_customized(): void
+    {
+        File::ensureDirectoryExists("{$this->basePath}/stubs");
+        File::put("{$this->basePath}/stubs/test.stub", 'Custom');
+
+        $this->generate('make:test', 'HelloTest');
+
+        $this->assertSame('Custom', File::get("{$this->basePath}/tests/Feature/HelloTest.php"));
+    }
+
     public function test_the_signature_can_be_customized(): void
     {
         $command = $this->generate('make:console-command', 'App\Console\Commands\Sync', ['--command' => 'sync:users']);
