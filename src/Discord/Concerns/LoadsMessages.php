@@ -130,7 +130,7 @@ trait LoadsMessages
             $button->setEmoji($this->bot->discord()->getFactory()->part(Emoji::class, $attributes['emoji'], true));
         }
 
-        $this->applyOptions($button, Arr::only($attributes, ['custom_id', 'url', 'sku_id', 'disabled']), 'button');
+        $this->applyOptions($button, Arr::only($attributes, ['custom_id', 'url', 'sku_id', 'disabled']));
 
         return $button;
     }

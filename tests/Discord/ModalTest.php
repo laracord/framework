@@ -7,6 +7,7 @@ use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\Label;
 use Discord\Builders\Components\TextInput;
 use Discord\Helpers\ExCollectionInterface;
+use Discord\Parts\Channel\Channel;
 use Discord\Parts\Interactions\Interaction;
 use Illuminate\Support\Collection;
 use Laracord\Discord\Modal;
@@ -221,6 +222,17 @@ class ModalTest extends TestCase
                     'required' => true,
                 ], 'Owner'),
             ],
+            'channel select' => [
+                fn (Modal $modal) => $modal->select('Channel', type: 'channel', options: ['channel_types' => [Channel::TYPE_GUILD_TEXT]]),
+                static::label([
+                    'type' => ComponentObject::TYPE_CHANNEL_SELECT,
+                    'custom_id' => 'channel',
+                    'channel_types' => [Channel::TYPE_GUILD_TEXT],
+                    'min_values' => 1,
+                    'max_values' => 1,
+                    'required' => false,
+                ], 'Channel'),
+            ],
             'radio' => [
                 fn (Modal $modal) => $modal->radio('Size', ['Small' => 1, 'Large' => 2], default: 2),
                 static::label([
@@ -278,6 +290,13 @@ class ModalTest extends TestCase
                 ], 'Color'),
             ],
         ];
+    }
+
+    public function test_invalid_select_options_are_logged(): void
+    {
+        Modal::make('Feedback')->select('Pet', ['Cat', 'Dog'], options: ['unknown' => true]);
+
+        $this->assertLogged('Invalid string select option unknown');
     }
 
     public function test_other_components_can_be_added(): void

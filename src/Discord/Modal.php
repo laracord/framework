@@ -176,9 +176,12 @@ class Modal
         ?string $type = null,
         ?array $defaults = null,
         bool $required = false,
-        ?string $description = null
+        ?string $description = null,
+        array $options = []
     ): self {
         $select = $this->buildSelect($items, $placeholder, $minValues, $maxValues, $type, $defaults);
+
+        $this->applyOptions($select, $options);
 
         return $this->addInput($label, $select, $key, $description, ['required' => $required]);
     }

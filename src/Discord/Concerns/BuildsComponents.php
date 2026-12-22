@@ -7,8 +7,6 @@ use Discord\Builders\Components\Button;
 use Discord\Builders\Components\Interactive;
 use Discord\Builders\Components\SelectMenu;
 use Exception;
-use Illuminate\Support\Str;
-use Throwable;
 
 trait BuildsComponents
 {
@@ -99,7 +97,7 @@ trait BuildsComponents
             ->setDisabled($disabled);
 
         $this->applyCustomId($button, $id, $route);
-        $this->applyOptions($button, $options, 'button');
+        $this->applyOptions($button, $options);
 
         if ($style === Button::STYLE_LINK) {
             return $button->setUrl($value);
@@ -136,7 +134,7 @@ trait BuildsComponents
             $select->setListener($this->createListener($listener), $this->bot->discord());
         }
 
-        $this->applyOptions($select, $options ?? [], 'select menu');
+        $this->applyOptions($select, $options ?? []);
 
         return $select;
     }
@@ -164,22 +162,6 @@ trait BuildsComponents
                 : $route;
 
             $component->setCustomId($route);
-        }
-    }
-
-    /**
-     * Apply the options to the component.
-     */
-    protected function applyOptions(Interactive $component, array $options, string $type): void
-    {
-        foreach ($options as $key => $option) {
-            $method = Str::of($key)->camel()->ucfirst()->start('set')->toString();
-
-            try {
-                $component->{$method}($option);
-            } catch (Throwable $e) {
-                $this->bot->getLogger()->error("Invalid {$type} option <fg=red>{$key}</>: {$e->getMessage()}");
-            }
         }
     }
 }

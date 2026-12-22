@@ -3,12 +3,15 @@
 namespace Laracord\Discord\Concerns;
 
 use Discord\Builders\Components\ChannelSelect;
+use Discord\Builders\Components\Interactive;
 use Discord\Builders\Components\MentionableSelect;
 use Discord\Builders\Components\Option;
 use Discord\Builders\Components\RoleSelect;
 use Discord\Builders\Components\SelectMenu;
 use Discord\Builders\Components\StringSelect;
 use Discord\Builders\Components\UserSelect;
+use Illuminate\Support\Str;
+use Throwable;
 
 trait BuildsSelects
 {
@@ -84,5 +87,23 @@ trait BuildsSelects
         }
 
         return $options;
+    }
+
+    /**
+     * Apply the options to the component.
+     */
+    protected function applyOptions(Interactive $component, array $options): void
+    {
+        foreach ($options as $key => $option) {
+            $method = Str::of($key)->camel()->ucfirst()->start('set')->toString();
+
+            try {
+                $component->{$method}($option);
+            } catch (Throwable $e) {
+                $type = Str::of($component::class)->classBasename()->headline()->lower();
+
+                app('bot')->getLogger()->error("Invalid {$type} option <fg=red>{$key}</>: {$e->getMessage()}");
+            }
+        }
     }
 }
