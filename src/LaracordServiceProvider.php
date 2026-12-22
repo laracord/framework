@@ -2,16 +2,22 @@
 
 namespace Laracord;
 
+use Aws\Handler\Guzzle\GuzzleHandler;
+use GuzzleHttp\Client;
+use GuzzleHttp\HandlerStack;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Cache\Repository;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laracord\Console\Commands;
@@ -19,6 +25,8 @@ use Laracord\Console\Console;
 use Laracord\Console\Prompts;
 use Laracord\Discord\Message;
 use Laracord\Foundation\FiberLoop;
+use Laracord\Http\AsyncHandler;
+use Laracord\Http\Factory;
 use Laracord\Sharding\ShardClient;
 use React\EventLoop\Loop;
 use React\EventLoop\LoopInterface;
@@ -30,6 +38,7 @@ use React\Stream\WritableResourceStream;
 use React\Stream\WritableStreamInterface;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
+use Throwable;
 
 use function React\Async\await;
 use function React\Promise\resolve;
@@ -72,6 +81,8 @@ abstract class LaracordServiceProvider extends ServiceProvider
             return $this->bot($bot);
         }));
 
+        $this->app->singleton(AsyncHandler::class);
+        $this->app->singleton(HttpFactory::class, Factory::class);
         $this->app->singleton(ShardClient::class);
 
         $this->app->alias(Laracord::class, 'bot');
@@ -229,8 +240,24 @@ abstract class LaracordServiceProvider extends ServiceProvider
         Repository::macro('rememberAsync', fn (string $key, int $seconds, callable $callback) => Laracord::handleAsync(fn () => $this->remember($key, $seconds, fn () => await(resolve($callback())))));
         Repository::macro('rememberForeverAsync', fn (string $key, callable $callback) => Laracord::handleAsync(fn () => $this->rememberForever($key, fn () => await(resolve($callback())))));
 
-        Http::macro('getAsync', fn (string $url, array|string|null $query = []) => Laracord::handleAsync(fn () => Http::get($url, $query)));
-        Http::macro('postAsync', fn (string $url, array $data = []) => Laracord::handleAsync(fn () => Http::post($url, $data)));
+        foreach (['get', 'post', 'put', 'patch', 'delete'] as $method) {
+            PendingRequest::macro("{$method}Async", fn (string $url, array|string|null $data = []) => Laracord::handleAsync(function () use ($method, $url, $data) {
+                $response = $this->async()->{$method}($url, $data)->wait();
+
+                return $response instanceof Throwable
+                    ? throw $response
+                    : $response;
+            }));
+        }
+
+        $this->callAfterResolving('filesystem', fn (FilesystemManager $manager) => $manager->extend(
+            's3',
+            fn (Application $app, array $config) => $manager->createS3Driver($config + [
+                'http_handler' => new GuzzleHandler(new Client([
+                    'handler' => HandlerStack::create($app->make(AsyncHandler::class)),
+                ])),
+            ])
+        ));
 
         File::macro('getAsync', fn (string $path) => Laracord::handleAsync(fn () => File::get($path)));
         File::macro('putAsync', fn (string $path, mixed $contents) => Laracord::handleAsync(fn () => File::put($path, $contents)));
