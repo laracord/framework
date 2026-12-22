@@ -23,6 +23,10 @@ class Kernel extends BaseKernel
             define('ARTISAN_BINARY', defined('LARACORD_BINARY') ? LARACORD_BINARY : 'laracord');
         }
 
+        if (! PHP_BINARY) {
+            putenv('PHP_BINARY=/usr/bin/env');
+        }
+
         parent::__construct($app, $events);
     }
 
