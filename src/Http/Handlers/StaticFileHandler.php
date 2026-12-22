@@ -70,7 +70,6 @@ class StaticFileHandler
         'otf' => 'font/otf',
         'png' => 'image/png',
         'pdf' => 'application/pdf',
-        'php' => 'application/x-httpd-php',
         'ppt' => 'application/vnd.ms-powerpoint',
         'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         'rar' => 'application/vnd.rar',
@@ -133,6 +132,10 @@ class StaticFileHandler
      */
     public function handle(ServerRequestInterface $request): PromiseInterface
     {
+        if (! in_array($request->getMethod(), ['GET', 'HEAD'])) {
+            return resolve(null);
+        }
+
         $path = $this->resolvePath($request->getUri()->getPath());
 
         if (! $path) {
@@ -182,8 +185,7 @@ class StaticFileHandler
                 }
 
                 return new Response(200, $headers, $contents);
-            })
-            ->otherwise(fn () => null);
+            });
     }
 
     /**
@@ -212,8 +214,7 @@ class StaticFileHandler
                 }
 
                 return $this->findIndexFile($path, $index + 1);
-            })
-            ->otherwise(fn () => $this->findIndexFile($path, $index + 1));
+            });
     }
 
     /**
@@ -221,12 +222,14 @@ class StaticFileHandler
      */
     protected function resolvePath(string $requestPath): ?string
     {
-        $requestPath = ltrim($requestPath, '/');
+        $requestPath = ltrim(rawurldecode($requestPath), '/');
 
         if (
             str_contains($requestPath, '..') ||
             str_contains($requestPath, '\\') ||
-            str_starts_with(basename($requestPath), '.')
+            str_contains($requestPath, "\0") ||
+            preg_match('/(^|\/)\.(?!well-known\/)/', $requestPath) ||
+            strtolower(pathinfo($requestPath, PATHINFO_EXTENSION)) === 'php'
         ) {
             return null;
         }
