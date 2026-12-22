@@ -17,6 +17,10 @@ trait HasLoop
      */
     protected function registerSignalHandlers(): void
     {
+        if (windows_os()) {
+            return;
+        }
+
         if (! extension_loaded('pcntl')) {
             $this->getLogger()->warning('The pcntl extension is not loaded. Signal handling is disabled.');
 
