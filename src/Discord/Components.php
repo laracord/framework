@@ -3,42 +3,27 @@
 namespace Laracord\Discord;
 
 use Discord\Builders\Components\ActionRow;
-use Discord\Builders\Components\Button;
-use Discord\Builders\Components\ChannelSelect;
+use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\Container;
 use Discord\Builders\Components\File;
 use Discord\Builders\Components\MediaGallery;
-use Discord\Builders\Components\MentionableSelect;
-use Discord\Builders\Components\Option;
-use Discord\Builders\Components\RoleSelect;
 use Discord\Builders\Components\Section;
 use Discord\Builders\Components\Separator;
-use Discord\Builders\Components\StringSelect;
 use Discord\Builders\Components\TextDisplay;
 use Discord\Builders\Components\Thumbnail;
-use Discord\Builders\Components\UserSelect;
 use Exception;
 use Illuminate\Support\Str;
+use Laracord\Discord\Concerns\BuildsComponents;
 use Laracord\Laracord;
-use Throwable;
 
 class Components
 {
+    use BuildsComponents;
+
     /**
      * The bot instance.
      */
     protected ?Laracord $bot = null;
-
-    /**
-     * The default embed colors.
-     */
-    protected array $colors = [
-        'default' => 3066993,
-        'success' => 3066993,
-        'error' => 15158332,
-        'warning' => 15105570,
-        'info' => 3447003,
-    ];
 
     /**
      * The current container being built.
@@ -56,19 +41,9 @@ class Components
     protected array $components = [];
 
     /**
-     * The interaction route prefix.
-     */
-    protected ?string $routePrefix = null;
-
-    /**
      * The current action row being built.
      */
     protected ?ActionRow $currentActionRow = null;
-
-    /**
-     * The buttons in the current action row.
-     */
-    protected array $rowButtons = [];
 
     /**
      * Create a new components instance.
@@ -91,9 +66,11 @@ class Components
      */
     public function container(string|int|null $accentColor = null, bool $spoiler = false): self
     {
+        $this->closeComponents();
+
         $this->currentContainer = Container::new();
 
-        if ($accentColor) {
+        if (! is_null($accentColor)) {
             $this->currentContainer->setAccentColor($this->parseColor($accentColor));
         }
 
@@ -104,32 +81,6 @@ class Components
         $this->components[] = $this->currentContainer;
 
         return $this;
-    }
-
-    /**
-     * Parse a color value into its integer representation.
-     */
-    protected function parseColor(int|string $color): int
-    {
-        if (is_int($color)) {
-            return $color;
-        }
-
-        $color = match ($color) {
-            'success' => $this->colors['success'],
-            'error' => $this->colors['error'],
-            'warning' => $this->colors['warning'],
-            'info' => $this->colors['info'],
-            default => $color,
-        };
-
-        if (str_starts_with($color, '#')) {
-            $color = hexdec(
-                Str::of($color)->replace('#', '')->limit(6, '')->toString()
-            );
-        }
-
-        return (int) $color;
     }
 
     /**
@@ -203,24 +154,46 @@ class Components
     }
 
     /**
+     * Close the current section and action row.
+     */
+    protected function closeComponents(): void
+    {
+        $this->currentSection = null;
+        $this->currentActionRow = null;
+    }
+
+    /**
+     * Add a component to the current container.
+     */
+    protected function addComponent(ComponentObject $component): void
+    {
+        $this->ensureContainer();
+        $this->closeComponents();
+
+        $this->currentContainer->addComponent($component);
+    }
+
+    /**
+     * Parse a media value into its URL.
+     */
+    protected function parseMedia(string $url): string
+    {
+        return str_contains($url, '://')
+            ? $url
+            : "attachment://{$url}";
+    }
+
+    /**
      * Add a text display to the current container or section.
      */
     public function text(string|array $text): self
     {
-        $this->ensureContainer();
-
-        $text = is_string($text)
-            ? [$text]
-            : $text;
-
-        $texts = array_slice($text, 0, 3);
-
-        foreach ($texts as $content) {
+        foreach ((array) $text as $content) {
             $textDisplay = TextDisplay::new($content);
 
             $this->currentSection
                 ? $this->currentSection->addComponent($textDisplay)
-                : $this->currentContainer->addComponent($textDisplay);
+                : $this->addComponent($textDisplay);
         }
 
         return $this;
@@ -235,7 +208,7 @@ class Components
             throw new Exception('You must create a section before adding a thumbnail.');
         }
 
-        $thumbnail = Thumbnail::new($url);
+        $thumbnail = Thumbnail::new($this->parseMedia($url));
 
         if ($description) {
             $thumbnail->setDescription($description);
@@ -258,7 +231,7 @@ class Components
         string $label,
         mixed $value = null,
         mixed $emoji = null,
-        ?string $style = null,
+        string|int|null $style = null,
         bool $disabled = false,
         bool $hidden = false,
         ?string $id = null,
@@ -269,24 +242,16 @@ class Components
             return $this;
         }
 
-        $button = $this->createButton($label, $value, $emoji, $style, $disabled, $hidden, $id, $route, $options);
-
-        if (! $button) {
-            return $this;
-        }
+        $button = $this->createButton($label, $value, $emoji, $style, $disabled, $id, $route, $options);
 
         if ($this->currentSection) {
-            $this->currentSection->setAccessory($button);
-            $this->currentSection = null;
-
-            return $this;
+            return $this->accessory($button);
         }
 
-        if (! $this->currentActionRow || count($this->rowButtons) >= 5) {
+        if (! $this->currentActionRow || count($this->currentActionRow->getComponents()) >= 5) {
             $this->row();
         }
 
-        $this->rowButtons[] = $button;
         $this->currentActionRow->addComponent($button);
 
         return $this;
@@ -313,11 +278,9 @@ class Components
      */
     public function section(): self
     {
-        $this->ensureContainer();
+        $this->addComponent($section = Section::new());
 
-        $this->currentSection = Section::new();
-
-        $this->currentContainer->addComponent($this->currentSection);
+        $this->currentSection = $section;
 
         return $this;
     }
@@ -352,13 +315,11 @@ class Components
      */
     public function separator(bool $divider = true, bool $large = false): self
     {
-        $this->ensureContainer();
-
         $separator = Separator::new()
             ->setDivider($divider)
             ->setSpacing($large ? Separator::SPACING_LARGE : Separator::SPACING_SMALL);
 
-        $this->currentContainer->addComponent($separator);
+        $this->addComponent($separator);
 
         return $this;
     }
@@ -368,15 +329,13 @@ class Components
      */
     public function file(string $filename, bool $spoiler = false): self
     {
-        $this->ensureContainer();
-
-        $file = File::new($filename);
+        $file = File::new(Str::after($filename, 'attachment://'));
 
         if ($spoiler) {
             $file->setSpoiler();
         }
 
-        $this->currentContainer->addComponent($file);
+        $this->addComponent($file);
 
         return $this;
     }
@@ -386,15 +345,17 @@ class Components
      */
     public function gallery(array $items): self
     {
-        $this->ensureContainer();
-
         $gallery = MediaGallery::new();
 
-        $this->currentContainer->addComponent($gallery);
-
         foreach ($items as $item) {
+            $item = is_string($item)
+                ? $this->parseMedia($item)
+                : $item;
+
             $gallery->addItem($item);
         }
+
+        $this->addComponent($gallery);
 
         return $this;
     }
@@ -408,111 +369,19 @@ class Components
     }
 
     /**
-     * Create a button component.
-     */
-    protected function createButton(
-        string $label,
-        mixed $value = null,
-        mixed $emoji = null,
-        ?string $style = null,
-        bool $disabled = false,
-        bool $hidden = false,
-        ?string $id = null,
-        ?string $route = null,
-        array $options = []
-    ): ?Button {
-        if ($hidden) {
-            return null;
-        }
-
-        $style = match ($style) {
-            'link' => Button::STYLE_LINK,
-            'primary' => Button::STYLE_PRIMARY,
-            'secondary' => Button::STYLE_SECONDARY,
-            'success' => Button::STYLE_SUCCESS,
-            'danger' => Button::STYLE_DANGER,
-            default => $style,
-        };
-
-        $style = $style ?? (is_string($value) ? Button::STYLE_LINK : Button::STYLE_PRIMARY);
-
-        $button = Button::new($style)
-            ->setLabel($label)
-            ->setEmoji($emoji)
-            ->setDisabled($disabled);
-
-        if ($id) {
-            $button = $button->setCustomId($id);
-        }
-
-        if ($route) {
-            $button = $this->getRoutePrefix()
-                ? $button->setCustomId("{$this->getRoutePrefix()}@{$route}")
-                : $button->setCustomId($route);
-        }
-
-        if ($options) {
-            foreach ($options as $key => $option) {
-                $key = Str::of($key)->camel()->ucfirst()->start('set')->toString();
-
-                try {
-                    $button = $button->{$key}($option);
-                } catch (Throwable) {
-                    $this->bot->logger->error("Invalid button option <fg=red>{$key}</>");
-
-                    continue;
-                }
-            }
-        }
-
-        $button = match ($style) {
-            Button::STYLE_LINK => $button->setUrl($value),
-            default => $value ? $button->setListener($value, $this->bot->discord()) : $button,
-        };
-
-        if (! $value && ! $route && ! $id) {
-            throw new Exception('Message buttons must contain a valid `value`, `route`, or `id`.');
-        }
-
-        return $button;
-    }
-
-    /**
-     * Set the interaction route prefix.
-     */
-    public function routePrefix(?string $routePrefix): self
-    {
-        $this->routePrefix = $routePrefix;
-
-        return $this;
-    }
-
-    /**
-     * Retrieve the interaction route prefix.
-     */
-    public function getRoutePrefix(): ?string
-    {
-        return $this->routePrefix;
-    }
-
-    /**
      * Start a new action row.
      */
     public function row(): self
     {
-        $this->ensureContainer();
+        $this->addComponent($row = ActionRow::new());
 
-        $this->currentActionRow = ActionRow::new();
-
-        $this->rowButtons = [];
-
-        $this->currentContainer->addComponent($this->currentActionRow);
+        $this->currentActionRow = $row;
 
         return $this;
     }
 
     /**
-     * Add a select menu to the current action row.
+     * Add a select menu in its own action row.
      */
     public function select(
         array $items = [],
@@ -525,70 +394,26 @@ class Components
         int $maxValues = 1,
         ?string $type = null,
         ?string $route = null,
-        ?array $options = []
+        ?array $options = [],
+        ?array $defaults = null
     ): self {
         if ($hidden) {
             return $this;
         }
 
-        $select = match ($type) {
-            'channel' => ChannelSelect::new(),
-            'mentionable' => MentionableSelect::new(),
-            'role' => RoleSelect::new(),
-            'user' => UserSelect::new(),
-            default => StringSelect::new(),
-        };
-
-        $select = $select
-            ->setPlaceholder($placeholder)
-            ->setMinValues($minValues)
-            ->setMaxValues($maxValues)
-            ->setDisabled($disabled);
-
-        if ($id) {
-            $select = $select->setCustomId($id);
-        }
-
-        if ($route) {
-            $select = $this->getRoutePrefix()
-                ? $select->setCustomId("{$this->getRoutePrefix()}@{$route}")
-                : $select->setCustomId($route);
-        }
-
-        if ($listener) {
-            $select = $select->setListener($listener, $this->bot->discord());
-        }
-
-        if ($options) {
-            foreach ($options as $key => $option) {
-                $key = Str::of($key)->camel()->ucfirst()->start('set')->toString();
-
-                try {
-                    $select = $select->{$key}($option);
-                } catch (Throwable) {
-                    $this->bot->logger->error("Invalid select menu option <fg=red>{$key}</>");
-
-                    continue;
-                }
-            }
-        }
-
-        foreach ($items as $key => $value) {
-            if (! is_array($value)) {
-                $select->addOption(Option::new(is_int($key) ? $value : $key, $value));
-
-                continue;
-            }
-
-            $option = Option::new($value['label'] ?? $key, $value['value'] ?? $key)
-                ->setDescription($value['description'] ?? null)
-                ->setEmoji($value['emoji'] ?? null)
-                ->setDefault($value['default'] ?? false);
-
-            $select->addOption($option);
-        }
-
-        $this->currentContainer->addComponent($select);
+        $this->addComponent($this->createSelect(
+            $items,
+            $listener,
+            $placeholder,
+            $id,
+            $disabled,
+            $minValues,
+            $maxValues,
+            $type,
+            $route,
+            $options,
+            $defaults,
+        ));
 
         return $this;
     }
