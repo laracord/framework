@@ -3,10 +3,14 @@
 namespace Laracord\Discord;
 
 use Discord\Builders\Components\ActionRow;
+use Discord\Builders\Components\Collapsible;
 use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\Container;
 use Discord\Builders\Components\File;
 use Discord\Builders\Components\MediaGallery;
+use Discord\Builders\Components\MenuActionItem;
+use Discord\Builders\Components\OverflowMenu;
+use Discord\Builders\Components\OverflowMenuGroup;
 use Discord\Builders\Components\Section;
 use Discord\Builders\Components\Separator;
 use Discord\Builders\Components\TextDisplay;
@@ -44,6 +48,11 @@ class Components
      * The current action row being built.
      */
     protected ?ActionRow $currentActionRow = null;
+
+    /**
+     * The current collapsible being built.
+     */
+    protected ?Collapsible $currentCollapsible = null;
 
     /**
      * Create a new components instance.
@@ -154,23 +163,44 @@ class Components
     }
 
     /**
-     * Close the current section and action row.
+     * Close the current section, action row, and collapsible.
      */
     protected function closeComponents(): void
     {
         $this->currentSection = null;
         $this->currentActionRow = null;
+        $this->currentCollapsible = null;
     }
 
     /**
      * Add a component to the current container.
      */
-    protected function addComponent(ComponentObject $component): void
+    public function addComponent(ComponentObject $component): self
     {
         $this->ensureContainer();
         $this->closeComponents();
 
         $this->currentContainer->addComponent($component);
+
+        return $this;
+    }
+
+    /**
+     * Add an interactive component to the current section or action row.
+     */
+    protected function addInteractive(ComponentObject $component): self
+    {
+        if ($this->currentSection) {
+            return $this->accessory($component);
+        }
+
+        if (! $this->currentActionRow || count($this->currentActionRow->getComponents()) >= 5) {
+            $this->row();
+        }
+
+        $this->currentActionRow->addComponent($component);
+
+        return $this;
     }
 
     /**
@@ -242,19 +272,9 @@ class Components
             return $this;
         }
 
-        $button = $this->createButton($label, $value, $emoji, $style, $disabled, $id, $route, $options);
-
-        if ($this->currentSection) {
-            return $this->accessory($button);
-        }
-
-        if (! $this->currentActionRow || count($this->currentActionRow->getComponents()) >= 5) {
-            $this->row();
-        }
-
-        $this->currentActionRow->addComponent($button);
-
-        return $this;
+        return $this->addInteractive(
+            $this->createButton($label, $value, $emoji, $style, $disabled, $id, $route, $options)
+        );
     }
 
     /**
@@ -269,6 +289,114 @@ class Components
 
             $this->button(...$value);
         }
+
+        return $this;
+    }
+
+    /**
+     * Add an overflow menu to the current section or action row.
+     */
+    public function overflow(array $items): self
+    {
+        [$groups, $actions] = collect($items)
+            ->partition(fn ($item, $key) => is_string($key) && is_array($item));
+
+        $groups = $groups
+            ->prepend($actions->all(), '')
+            ->map(fn ($items, $label) => $this->createMenuGroup($items, $label))
+            ->filter(fn ($group) => $group->getComponents());
+
+        if ($groups->isEmpty()) {
+            return $this;
+        }
+
+        $menu = OverflowMenu::new();
+
+        $groups->each(fn ($group) => $menu->addGroup($group));
+
+        return $this->addInteractive($menu);
+    }
+
+    /**
+     * Create an overflow menu group.
+     */
+    protected function createMenuGroup(array $items, string $label): OverflowMenuGroup
+    {
+        $group = OverflowMenuGroup::new($label ?: null);
+
+        foreach ($items as $key => $item) {
+            if (is_string($key) && is_string($item)) {
+                $item = [$key, $item];
+            }
+
+            if ($action = $this->createMenuAction(...$item)) {
+                $group->addComponent($action);
+            }
+        }
+
+        return $group;
+    }
+
+    /**
+     * Create an overflow menu action.
+     */
+    protected function createMenuAction(
+        string $label,
+        ?string $url = null,
+        mixed $emoji = null,
+        ?string $style = null,
+        bool $disabled = false,
+        bool $hidden = false,
+        ?string $id = null,
+        ?string $route = null,
+        ?string $description = null
+    ): ?MenuActionItem {
+        if ($hidden) {
+            return null;
+        }
+
+        if (! $url && ! $route && ! $id) {
+            throw new Exception('Menu actions must contain a valid `url`, `route`, or `id`.');
+        }
+
+        $style = match (true) {
+            filled($url) => MenuActionItem::STYLE_LINK,
+            $style === 'danger' => MenuActionItem::STYLE_DANGER,
+            default => MenuActionItem::STYLE_DEFAULT,
+        };
+
+        $action = MenuActionItem::new($label, $style)
+            ->setUrl($url)
+            ->setEmoji($emoji)
+            ->setDisabled($disabled)
+            ->setDescription($description);
+
+        $this->applyCustomId($action, $id, $route);
+
+        return $action;
+    }
+
+    /**
+     * Add an item to the current collapsible.
+     */
+    public function collapsible(string $label, callable $components, ?string $description = null, bool $expanded = false): self
+    {
+        if (! $this->currentCollapsible || count($this->currentCollapsible->getItems()) >= 10) {
+            $this->addComponent($collapsible = Collapsible::new());
+
+            $this->currentCollapsible = $collapsible;
+        }
+
+        $instance = static::make($this->bot)
+            ->routePrefix($this->getRoutePrefix());
+
+        $components($instance);
+
+        $children = collect($instance->getComponents())
+            ->flatMap(fn (Container $container) => $container->getComponents())
+            ->all();
+
+        $this->currentCollapsible->addItem($label, $description, $expanded, $children);
 
         return $this;
     }

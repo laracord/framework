@@ -3,20 +3,16 @@
 namespace Laracord\Discord\Concerns;
 
 use Discord\Builders\Components\Button;
-use Discord\Builders\Components\ChannelSelect;
 use Discord\Builders\Components\Interactive;
-use Discord\Builders\Components\MentionableSelect;
-use Discord\Builders\Components\Option;
-use Discord\Builders\Components\RoleSelect;
 use Discord\Builders\Components\SelectMenu;
-use Discord\Builders\Components\StringSelect;
-use Discord\Builders\Components\UserSelect;
 use Exception;
 use Illuminate\Support\Str;
 use Throwable;
 
 trait BuildsComponents
 {
+    use BuildsSelects;
+
     /**
      * The default embed colors.
      */
@@ -129,28 +125,9 @@ trait BuildsComponents
         ?array $options = [],
         ?array $defaults = null
     ): SelectMenu {
-        $select = match ($type) {
-            'channel' => ChannelSelect::new(),
-            'mentionable' => MentionableSelect::new(),
-            'role' => RoleSelect::new(),
-            'user' => UserSelect::new(),
-            default => StringSelect::new(),
-        };
-
-        $select
-            ->setPlaceholder($placeholder)
-            ->setMinValues($minValues)
-            ->setMaxValues($maxValues)
+        $select = $this
+            ->buildSelect($items, $placeholder, $minValues, $maxValues, $type, $defaults)
             ->setDisabled($disabled);
-
-        if ($defaults && ! $select instanceof StringSelect) {
-            $select->setDefaultValues(array_map(
-                fn ($value) => is_array($value)
-                    ? $value
-                    : ['id' => $value, 'type' => $type],
-                array_values($defaults)
-            ));
-        }
 
         $this->applyCustomId($select, $id, $route);
 
@@ -159,25 +136,6 @@ trait BuildsComponents
         }
 
         $this->applyOptions($select, $options ?? [], 'select menu');
-
-        $defaults = $select instanceof StringSelect
-            ? array_map(strval(...), $defaults ?? [])
-            : [];
-
-        foreach ($items as $key => $item) {
-            if (! is_array($item)) {
-                $item = ['label' => is_int($key) ? $item : $key, 'value' => $item];
-            }
-
-            $value = (string) ($item['value'] ?? $key);
-
-            $select->addOption(
-                Option::new($item['label'] ?? $key, $value)
-                    ->setDescription($item['description'] ?? null)
-                    ->setEmoji($item['emoji'] ?? null)
-                    ->setDefault($item['default'] ?? in_array($value, $defaults, true))
-            );
-        }
 
         return $select;
     }
