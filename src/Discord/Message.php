@@ -21,6 +21,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laracord\Discord\Concerns\BuildsComponents;
+use Laracord\Discord\Concerns\LoadsMessages;
 use Laracord\Laracord;
 use React\Promise\PromiseInterface;
 use Throwable;
@@ -29,7 +30,7 @@ use function React\Async\await;
 
 class Message
 {
-    use BuildsComponents;
+    use BuildsComponents, LoadsMessages;
 
     /**
      * The bot instance.
@@ -215,9 +216,28 @@ class Message
     /**
      * Build the message for an edit.
      */
-    protected function buildEdit(): MessageBuilder
+    protected function buildEdit(Interaction|ChannelMessage $message): MessageBuilder
     {
-        return $this->buildUsing(EditMessageBuilder::new());
+        $builder = EditMessageBuilder::new();
+
+        $this->buildUsing($builder);
+
+        if (! $this->loadedMessage) {
+            return $builder;
+        }
+
+        $message = $message instanceof Interaction
+            ? $message->message
+            : $message;
+
+        if ($message?->id === $this->loadedMessage->id) {
+            $builder->setUploads($this->getUploads($this->getPayload($message)));
+        }
+
+        return $builder
+            ->setEmbeds($builder->getEmbeds() ?? [])
+            ->setComponents($builder->getComponents())
+            ->setStickers();
     }
 
     /**
@@ -239,7 +259,7 @@ class Message
             $message->setAvatarUrl($this->getAttachment($this->avatarUrl));
         }
 
-        if ($this->hasContent() || $this->hasFields()) {
+        if ($this->hasEmbed()) {
             $message->addEmbed($this->getEmbed());
         }
 
@@ -291,7 +311,7 @@ class Message
     {
         $unsupported = array_keys(array_filter([
             'body' => filled($this->body),
-            'embeds' => $this->hasContent() || $this->hasFields() || $this->hasEmbeds(),
+            'embeds' => $this->hasEmbed() || $this->hasEmbeds(),
             'stickers' => filled($this->stickers),
             'poll' => $this->hasPoll(),
         ]));
@@ -456,10 +476,10 @@ class Message
     public function edit(Interaction|ChannelMessage $message): PromiseInterface
     {
         if ($message instanceof Interaction) {
-            return $message->updateMessage($this->buildEdit());
+            return $message->updateMessage($this->buildEdit($message));
         }
 
-        return $message->edit($this->buildEdit());
+        return $message->edit($this->buildEdit($message));
     }
 
     /**
@@ -506,6 +526,20 @@ class Message
             ],
             'fields' => $this->fields,
         ])->filter()->all();
+    }
+
+    /**
+     * Determine if the message has an embed.
+     */
+    protected function hasEmbed(): bool
+    {
+        return $this->hasFields() || array_filter([
+            $this->content,
+            $this->title,
+            $this->imageUrl,
+            $this->thumbnailUrl,
+            $this->footerText,
+        ]);
     }
 
     /**

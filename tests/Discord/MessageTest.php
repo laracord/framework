@@ -252,6 +252,134 @@ class MessageTest extends TestCase
         }
     }
 
+    public function test_existing_messages_can_be_loaded(): void
+    {
+        $message = $this->message('Pick a pizza.')
+            ->body('Dinner time!')
+            ->title('Dinner')
+            ->url('https://example.com')
+            ->color('#e5392a')
+            ->authorName('Alice')
+            ->footerText('Ends soon')
+            ->image('https://example.com/pizza.png')
+            ->timestamp()
+            ->fields(['Votes' => 1])
+            ->withEmbed($this->message('Another embed'))
+            ->select(['Cheese', 'Pepperoni'], route: 'pick')
+            ->button('Vote', route: 'vote', emoji: '🍕', style: 'success')
+            ->button('Docs', 'https://laracord.com');
+
+        $loaded = $this->message()->from($this->channelMessage($this->payload($message)));
+
+        $this->assertEquals($this->payload($message), $this->payload($loaded));
+    }
+
+    public function test_loaded_messages_can_be_changed(): void
+    {
+        $message = $this->channelMessage($this->payload(
+            $this->message('Hello')->title('Old title')->button('Vote', route: 'vote')
+        ));
+
+        $this->message()->from($message)->title('New title')->clearButtons()->edit($message);
+
+        $this->assertRequestSent('PATCH channels/200/messages/300', fn (array $data) => $data['components'] === []
+            && $data['embeds'][0]['title'] === 'New title'
+            && $data['embeds'][0]['description'] === 'Hello'
+        );
+    }
+
+    public function test_the_message_of_an_interaction_can_be_loaded(): void
+    {
+        $interaction = $this->interaction(Interaction::TYPE_MESSAGE_COMPONENT);
+
+        $interaction->message = (object) $this->channelMessage($this->payload(
+            $this->message('Vote now!')->button('Vote', route: 'vote')
+        ))->getRawAttributes();
+
+        $this->message()->from($interaction)->clearButtons()->edit($interaction);
+
+        $message = $this->driver()->messages()->last();
+
+        $this->assertSame([], $message['components']);
+        $this->assertSame('Vote now!', $message['embeds'][0]['description']);
+    }
+
+    public function test_v2_components_can_be_loaded(): void
+    {
+        $message = $this->message()->withComponents(fn (Components $components) => $components
+            ->container('#e5392a')
+            ->text('Hello')
+            ->button('Vote', route: 'vote')
+            ->section()
+            ->text('Section')
+            ->thumbnail('https://example.com/pizza.png')
+        );
+
+        $loaded = $this->message()->from($this->channelMessage($this->payload($message)));
+
+        $this->assertEquals($this->payload($message), $this->payload($loaded));
+    }
+
+    public function test_link_previews_are_not_loaded(): void
+    {
+        $message = $this->message()->from($this->channelMessage([
+            'content' => 'https://laracord.com',
+            'embeds' => [['type' => 'link', 'title' => 'Laracord', 'url' => 'https://laracord.com']],
+        ]));
+
+        $this->assertArrayNotHasKey('embeds', $this->payload($message));
+    }
+
+    public function test_uploaded_files_are_kept_when_editing_a_loaded_message(): void
+    {
+        $url = 'https://cdn.discordapp.com/attachments/200/1';
+
+        $message = $this->channelMessage(['embeds' => [[
+            'type' => 'rich',
+            'title' => 'Dinner',
+            'image' => ['url' => "{$url}/pizza.png?ex=1", 'proxy_url' => 'https://media.discordapp.net/pizza.png'],
+            'thumbnail' => ['url' => "{$url}/other.png?ex=1", 'proxy_url' => 'https://media.discordapp.net/other.png', 'flags' => 0],
+            'footer' => ['text' => 'Alice', 'icon_url' => "{$url}/icon.png?ex=1", 'proxy_icon_url' => 'https://media.discordapp.net/icon.png'],
+        ]]]);
+
+        $loaded = $this->message()->from($message);
+
+        $this->assertSame("{$url}/pizza.png?ex=1", $this->payload($loaded)['embeds'][0]['image']['url']);
+
+        $loaded->edit($message);
+
+        $this->assertRequestSent('PATCH channels/200/messages/300', fn (array $data) => $data['embeds'][0]['image']['url'] === 'attachment://pizza.png'
+            && $data['embeds'][0]['thumbnail']['url'] === "{$url}/other.png?ex=1"
+            && $data['embeds'][0]['footer']['icon_url'] === 'attachment://icon.png'
+        );
+    }
+
+    public function test_stickers_are_not_sent_when_editing_a_loaded_message(): void
+    {
+        $message = $this->channelMessage(['sticker_items' => [(object) ['id' => '900', 'name' => 'Pizza', 'format_type' => 1]]]);
+
+        $loaded = $this->message()->from($message);
+
+        $this->assertSame(['900'], $this->payload($loaded)['sticker_ids']);
+
+        $loaded->edit($message);
+
+        $this->assertRequestSent('PATCH channels/200/messages/300', fn (array $data) => ! isset($data['sticker_ids']));
+    }
+
+    public function test_only_interactions_with_a_message_can_be_loaded(): void
+    {
+        $this->expectExceptionMessage('The interaction does not have a message.');
+
+        $this->message()->from($this->interaction(Interaction::TYPE_APPLICATION_COMMAND));
+    }
+
+    public function test_an_embed_only_requires_a_title(): void
+    {
+        $this->assertSame('Hello', $this->payload($this->message()->title('Hello'))['embeds'][0]['title']);
+        $this->assertArrayNotHasKey('embeds', $this->payload($this->message()->body('Hello')));
+    }
+
     public function test_only_messages_sent_by_the_bot_are_edited(): void
     {
         $this->message('Reply')->editOrReply($this->channelMessage());
