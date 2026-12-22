@@ -3,16 +3,16 @@
 namespace Laracord\Console\Commands;
 
 use Closure;
+use Composer\InstalledVersions;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Laracord\Application;
-use Phar;
+use Laracord\Foundation\Archive;
 use PhpToken;
 use Symfony\Component\Console\Helper\Helper;
 use Symfony\Component\Finder\Finder;
-use Symfony\Component\Process\Process as SymfonyProcess;
 use Throwable;
 
 use function Illuminate\Support\artisan_binary;
@@ -71,9 +71,7 @@ class BuildCommand extends Command
      */
     public function handle(Filesystem $files): int
     {
-        if (ini_get('phar.readonly')) {
-            return $this->rerun();
-        }
+        ini_set('memory_limit', '-1');
 
         $name = $this->argument('name');
         $version = $this->getBuildVersion();
@@ -144,15 +142,41 @@ class BuildCommand extends Command
                 ? Finder::create()->files()->ignoreDotFiles(false)->in(base_path($path))
                 : array_filter([base_path($path)], $files->isFile(...));
 
-            foreach ($sources as $source) {
-                $target = $directory.Str::after($source, base_path());
-
-                $files->ensureDirectoryExists(dirname($target));
-                $files->copy($source, $target);
-            }
+            $this->copyFiles($files, $sources, $directory);
         }
 
-        $files->copyDirectory(base_path('vendor'), "{$directory}/vendor");
+        $dependencies = Finder::create()
+            ->files()
+            ->followLinks()
+            ->ignoreDotFiles(false)
+            ->in(base_path('vendor'))
+            ->exclude($this->getDevelopmentPackages())
+            ->notPath(['#^bin/#', '#^[^/]+/[^/]+/(node_modules|vendor)/#']);
+
+        $this->copyFiles($files, $dependencies, $directory);
+    }
+
+    /**
+     * Copy the files to the build directory.
+     */
+    protected function copyFiles(Filesystem $files, iterable $sources, string $directory): void
+    {
+        foreach ($sources as $source) {
+            $target = $directory.Str::after($source, base_path());
+
+            $files->ensureDirectoryExists(dirname($target));
+            $files->copy($source, $target);
+        }
+    }
+
+    /**
+     * Get the packages that are only used for development.
+     */
+    protected function getDevelopmentPackages(): array
+    {
+        $packages = InstalledVersions::getAllRawData()[0]['versions'];
+
+        return array_keys(array_filter($packages, fn (array $package) => $package['dev_requirement']));
     }
 
     /**
@@ -194,25 +218,22 @@ class BuildCommand extends Command
      */
     protected function compress(Filesystem $files, string $directory, string $name): void
     {
+        $archive = new Archive;
+
         foreach ($this->getFiles($directory) as $file) {
-            if ($file->getExtension() === 'php' || $file->getRelativePathname() === artisan_binary()) {
-                $files->put($file->getPathname(), $this->stripComments($file->getContents()));
-            }
+            $path = $file->getRelativePathname();
+            $contents = $file->getContents();
+
+            $archive->add($path, $file->getExtension() === 'php' || $path === artisan_binary()
+                ? $this->stripComments($contents)
+                : $contents);
         }
 
-        $phar = new Phar("{$directory}.phar");
-
-        $phar->startBuffering();
-        $phar->buildFromIterator($this->getFiles($directory)->getIterator(), $directory);
-        $phar->compressFiles(Phar::GZ);
-
-        $phar->setStub(str_replace(
+        $files->put("{$directory}.phar", $archive->build(str_replace(
             ['{{ name }}', '{{ script }}', '{{ build }}'],
             [$name, artisan_binary(), Str::random()],
             $files->get(__DIR__.'/stubs/build.stub')
-        ));
-
-        $phar->stopBuffering();
+        )));
 
         $files->chmod("{$directory}.phar", 0755);
     }
@@ -262,22 +283,5 @@ class BuildCommand extends Command
             ->forever()
             ->run([PHP_BINARY, 'build', '--version'])
             ->throw();
-    }
-
-    /**
-     * Run the command with permission to write the build.
-     */
-    protected function rerun(): int
-    {
-        $process = new SymfonyProcess([
-            PHP_BINARY,
-            '-d', 'phar.readonly=0',
-            '-d', 'memory_limit=-1',
-            ...$_SERVER['argv'],
-        ], timeout: null);
-
-        return $process
-            ->setTty(SymfonyProcess::isTtySupported())
-            ->run(fn (string $type, string $output) => $this->output->write($output));
     }
 }

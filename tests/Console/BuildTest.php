@@ -44,7 +44,7 @@ class BuildTest extends TestCase
         $files->put(static::$basePath.'/vendor/framework.php', "<?php return '{$framework}';");
         $files->put(static::$basePath.'/vendor/autoload.php', "<?php return require '{$framework}/vendor/autoload.php';");
 
-        foreach (['.env', 'database/database.sqlite', 'database/data/guilds.sqlite', 'public/hot', 'storage/secret.txt', 'tests/ExampleTest.php'] as $file) {
+        foreach (['.env', 'database/database.sqlite', 'database/data/guilds.sqlite', 'public/hot', 'storage/secret.txt', 'tests/ExampleTest.php', 'vendor/bin/phpunit', 'vendor/phpunit/phpunit/src/TestCase.php', 'vendor/laravel/framework/vendor/autoload.php', 'vendor/laravel/framework/tests/ExampleTest.php'] as $file) {
             $files->ensureDirectoryExists(dirname(static::$basePath."/{$file}"));
             $files->put(static::$basePath."/{$file}", 'secret');
         }
@@ -210,6 +210,17 @@ class BuildTest extends TestCase
         ], $files);
 
         $this->assertStringContainsString('--no-dev', file_get_contents("phar://{$path}/vendor/arguments.txt"));
+    }
+
+    public function test_the_build_is_signed(): void
+    {
+        copy(static::$buildPath.'/laracord', $path = static::$buildPath.'/signed.phar');
+
+        $this->assertSame('SHA-256', (new Phar($path))->getSignature()['hash_type']);
+
+        file_put_contents($path, substr_replace(file_get_contents($path), 'modified', -100, 8));
+
+        $this->assertNotSame(0, (new Process([PHP_BINARY, $path, '--version'], static::$buildPath))->run());
     }
 
     public function test_comments_are_stripped(): void
