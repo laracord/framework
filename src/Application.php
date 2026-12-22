@@ -10,6 +10,7 @@ use Illuminate\Foundation\Bootstrap\LoadConfiguration as BaseLoadConfiguration;
 use Illuminate\Foundation\Configuration\ApplicationBuilder;
 use Illuminate\Support\Env;
 use Laracord\Console\Kernel;
+use Laracord\Foundation\AliasLoader;
 use Laracord\Foundation\LoadConfiguration;
 use Laracord\Foundation\Migrator;
 
@@ -34,6 +35,8 @@ class Application extends BaseApplication
         parent::__construct($basePath);
 
         $this->bind(BaseLoadConfiguration::class, LoadConfiguration::class);
+
+        AliasLoader::getInstance();
 
         if ($this->isBuilt()) {
             $this->configureBuild();
