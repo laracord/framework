@@ -103,6 +103,14 @@ trait HasInteractions
     }
 
     /**
+     * Retrieve the interaction route path without its parameters.
+     */
+    protected function getInteractionPath(string $route): string
+    {
+        return Str::before($route, ':{');
+    }
+
+    /**
      * Handle the interaction routes.
      */
     protected function handleInteractions(): self
@@ -114,38 +122,33 @@ trait HasInteractions
                 return;
             }
 
-            $handlers = collect($this->getInteractions())
-                ->partition(fn ($route, $name) => ! Str::contains($name, '{'));
-
-            $static = $handlers[0];
-            $dynamic = $handlers[1];
+            [$dynamic, $static] = collect($this->getInteractions())
+                ->partition(fn ($route, $name) => Str::contains($name, '{'));
 
             if ($route = $static->get($id)) {
                 return rescue(fn () => $this->processInteractionMiddleware($interaction, fn ($interaction) => $route($interaction)));
             }
 
-            if (! $route) {
-                $route = $dynamic->first(fn ($route, $name) => Str::before($name, ':') === Str::before($id, ':'));
-            }
+            $routeName = $dynamic
+                ->keys()
+                ->filter(fn ($name) => Str::startsWith("{$id}:", "{$this->getInteractionPath($name)}:"))
+                ->sortByDesc(fn ($name) => strlen($this->getInteractionPath($name)))
+                ->first();
 
-            if (! $route) {
+            if (! $routeName) {
                 return;
             }
 
-            $parameters = [];
-            $requiredParameters = [];
+            $route = $dynamic->get($routeName);
+            $path = $this->getInteractionPath($routeName);
 
-            if (Str::contains($id, ':')) {
-                $parameters = explode(':', Str::after($id, ':'));
-            }
+            $parameters = $id === $path
+                ? []
+                : explode(':', Str::after($id, "{$path}:"));
 
-            $routeName = $dynamic->keys()->first(fn ($name) => Str::before($name, ':') === Str::before($id, ':'));
+            preg_match_all('/\{(.*?)\}/', $routeName, $matches);
 
-            if ($routeName && preg_match_all('/\{(.*?)\}/', $routeName, $matches)) {
-                $requiredParameters = $matches[1];
-            }
-
-            foreach ($requiredParameters as $index => $param) {
+            foreach ($matches[1] as $index => $param) {
                 if (! Str::endsWith($param, '?') && (! isset($parameters[$index]) || $parameters[$index] === '')) {
                     $this->logger->error("Missing required parameter `{$param}` for interaction route `{$routeName}`.");
 
