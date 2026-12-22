@@ -54,7 +54,7 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
 
         $command = collect($command->toArray())
             ->put('guild_id', $this->getGuild())
-            ->filter()
+            ->reject(fn ($value) => blank($value))
             ->all();
 
         return new DiscordCommand($this->discord(), $command);

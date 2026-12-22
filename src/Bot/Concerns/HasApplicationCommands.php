@@ -7,6 +7,7 @@ use Illuminate\Support\Arr;
 use Laracord\Bot\Hook;
 use Laracord\Commands\ApplicationCommand;
 use Laracord\Commands\ContextMenu;
+use Throwable;
 
 use function React\Async\await;
 use function React\Promise\all;
@@ -28,26 +29,16 @@ trait HasApplicationCommands
      */
     protected function bootApplicationCommands(): self
     {
-        $normalize = function ($data) use (&$normalize) {
-            if (is_object($data)) {
-                $data = (array) $data;
-            }
-
-            if (is_array($data)) {
-                ksort($data);
-
-                return array_map($normalize, $data);
-            }
-
-            return $data;
-        };
-
         $existing = [];
 
-        $existing[] = $this->discord->application->commands->freshen();
+        $existing[] = $this->discord->application->commands->freshen(['with_localizations' => 'true']);
 
         foreach ($this->discord->guilds as $guild) {
-            $existing[] = $guild->commands->freshen();
+            $existing[] = $guild->commands->freshen(['with_localizations' => 'true'])->catch(function (Throwable $e) use ($guild) {
+                $this->logger->warning("Failed to retrieve the application commands for guild <fg=yellow>{$guild->name}</> ({$guild->id}): {$e->getMessage()}");
+
+                return collect();
+            });
         }
 
         $existing = all($existing)->then(fn ($commands) => collect($commands)
@@ -96,56 +87,16 @@ trait HasApplicationCommands
         $deleted = $existing->reject(fn ($command, $name) => $registered->has($name))->filter();
 
         $updated = $registered
-            ->map(function ($command) {
-                $attributes = collect($command['attributes'])
-                    ->reject(fn ($value) => blank($value))
-                    ->all();
-
-                return array_merge($command, ['attributes' => $attributes]);
-            })
-            ->filter(function ($command, $name) use ($existing, $normalize) {
-                if (! $existing->has($name)) {
-                    return false;
-                }
-
-                $current = collect($existing->get($name))
-                    ->forget('id')
-                    ->reject(fn ($value) => blank($value));
-
-                $attributes = collect($command['attributes'])
-                    ->reject(fn ($value) => blank($value));
-
-                $keys = collect($current->keys())
-                    ->merge($attributes->keys())
-                    ->unique();
-
-                foreach ($keys as $key) {
-                    $attribute = $current->get($key);
-                    $value = $attributes->get($key);
-
-                    $attribute = $normalize($attribute);
-                    $value = $normalize($value);
-
-                    if ($attribute === $value) {
-                        continue;
-                    }
-
-                    return true;
-                }
-
-                return false;
-            })
+            ->filter(fn ($command, $name) => $existing->has($name)
+                && $this->hasApplicationCommandChanged($existing->get($name), $command['attributes'])
+            )
             ->each(function ($command) use ($existing) {
                 $state = $existing->get($command['state']->getName());
 
                 $current = Arr::get($command, 'attributes.guild_id');
                 $existing = Arr::get($state, 'guild_id');
 
-                if ($current && ! $existing) {
-                    $this->unregisterApplicationCommand($state['id']);
-                }
-
-                if ((! $current && $existing) || $current !== $existing) {
+                if ($current !== $existing) {
                     $this->unregisterApplicationCommand($state['id'], $existing);
                 }
             });
@@ -229,6 +180,43 @@ trait HasApplicationCommands
         $this->callHook(Hook::AFTER_APPLICATION_COMMANDS_REGISTERED);
 
         return $this;
+    }
+
+    /**
+     * Determine if the application command has changed.
+     */
+    protected function hasApplicationCommandChanged(array $existing, array $attributes): bool
+    {
+        $existing = $this->normalizeApplicationCommand($existing);
+        $attributes = $this->normalizeApplicationCommand($attributes);
+
+        $defaults = array_diff(
+            ['contexts', 'default_permission', 'handler', 'integration_types'],
+            array_keys($attributes)
+        );
+
+        return Arr::except($existing, ['id', ...$defaults]) !== $attributes;
+    }
+
+    /**
+     * Normalize the application command attributes.
+     */
+    protected function normalizeApplicationCommand(array $attributes): array
+    {
+        $normalize = function (mixed $data) use (&$normalize): mixed {
+            if (! is_array($data)) {
+                return $data;
+            }
+
+            ksort($data);
+
+            return collect($data)
+                ->map($normalize)
+                ->reject(fn ($value) => blank($value) || $value === false)
+                ->all();
+        };
+
+        return $normalize(json_decode(json_encode($attributes), true));
     }
 
     /**
