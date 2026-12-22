@@ -188,7 +188,9 @@ class Laracord
      */
     public function getUptime(): Carbon
     {
-        return now()->createFromTimestamp(LARAVEL_START);
+        return now()->createFromTimestamp(
+            defined('LARAVEL_START') ? LARAVEL_START : $_SERVER['REQUEST_TIME_FLOAT']
+        );
     }
 
     /**

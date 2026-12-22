@@ -108,9 +108,9 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
             $this->app->register($provider);
         }
 
-        AliasLoader::getInstance([
-            $this->app->make(BasePackageManifest::class)->aliases(),
-        ]);
+        AliasLoader::getInstance(
+            $this->app->make(BasePackageManifest::class)->aliases()
+        );
 
         $this->registerDatabase();
         $this->registerLoop();
@@ -354,7 +354,7 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
         Cache::macro('rememberForeverAsync', fn (string $key, callable $callback) => Laracord::handleAsync(fn () => Cache::rememberForever($key, $callback)));
 
         Http::macro('getAsync', fn (string $url, array|string|null $query = []) => Laracord::handleAsync(fn () => Http::get($url, $query)));
-        Http::macro('postAsync', fn (string $url, array $data = []) => Laracord::handleAsync(fn () => Http::post($url, $data = [])));
+        Http::macro('postAsync', fn (string $url, array $data = []) => Laracord::handleAsync(fn () => Http::post($url, $data)));
 
         File::macro('getAsync', fn (string $path) => Laracord::handleAsync(fn () => File::get($path)));
         File::macro('putAsync', fn (string $path, mixed $contents) => Laracord::handleAsync(fn () => File::put($path, $contents)));
