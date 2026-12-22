@@ -2,6 +2,8 @@
 
 namespace Laracord\Tests\Commands;
 
+use Discord\Parts\Interactions\Command\Option;
+use Laracord\Commands\SlashCommand;
 use Laracord\Laracord;
 use Laracord\Tests\Fixtures\BlockMiddleware;
 use Laracord\Tests\Fixtures\SlashCommands\GreetCommand;
@@ -35,6 +37,40 @@ class SlashCommandTest extends TestCase
         $this->register();
 
         $this->autocomplete('greet', ['who' => 'b'])->assertSuggested(['Bob']);
+    }
+
+    public function test_autocomplete_is_enabled_for_options_with_choices(): void
+    {
+        $this->boot();
+
+        $command = new class extends SlashCommand
+        {
+            protected $name = 'ticket';
+
+            protected $description = 'Manage your tickets.';
+
+            protected $options = [
+                [
+                    'name' => 'open',
+                    'type' => Option::SUB_COMMAND,
+                    'options' => [
+                        ['name' => 'topic', 'type' => Option::STRING],
+                        ['name' => 'message', 'type' => Option::STRING],
+                    ],
+                ],
+            ];
+
+            public function autocomplete(): array
+            {
+                return ['open.topic' => ['Billing', 'Support']];
+            }
+        };
+
+        $command = json_decode(json_encode($command->create()), true);
+
+        $options = array_column($command['options'][0]['options'], 'autocomplete', 'name');
+
+        $this->assertSame(['topic' => true, 'message' => null], $options);
     }
 
     public function test_commands_can_be_stopped_by_middleware(): void

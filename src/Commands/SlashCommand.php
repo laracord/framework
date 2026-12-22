@@ -246,10 +246,36 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
             return null;
         }
 
-        return $options->map(fn ($option) => $option instanceof Option
-            ? $option
-            : new Option($this->discord(), $option)
-        )->map(fn ($option) => $option->setName(Str::slug($option->name)))->all();
+        return $options
+            ->map(fn ($option) => $option instanceof Option
+                ? $option
+                : new Option($this->discord(), $option)
+            )
+            ->map(fn ($option) => $option->setName(Str::slug($option->name)))
+            ->map(fn ($option) => $this->enableAutocomplete($option))
+            ->all();
+    }
+
+    /**
+     * Enable autocomplete on the options that have autocomplete choices.
+     */
+    protected function enableAutocomplete(Option $option, ?string $parent = null): Option
+    {
+        $path = $parent
+            ? "{$parent}.{$option->name}"
+            : $option->name;
+
+        foreach ($option->options ?? [] as $child) {
+            $this->enableAutocomplete($child, $path);
+        }
+
+        if (in_array($option->type, [Option::SUB_COMMAND, Option::SUB_COMMAND_GROUP], true)) {
+            return $option;
+        }
+
+        return Arr::has($this->autocomplete(), $path)
+            ? $option->setAutoComplete(true)
+            : $option;
     }
 
     /**

@@ -63,6 +63,7 @@ class ApplicationCommandsTest extends TestCase
             'type' => 3,
             'name' => 'who',
             'description' => 'Who to greet.',
+            'autocomplete' => true,
             ...$attributes,
         ];
     }
@@ -98,7 +99,7 @@ class ApplicationCommandsTest extends TestCase
             ],
             'default options' => [
                 new GreetCommand,
-                static::existing(['options' => [static::option(['required' => false, 'autocomplete' => false])]]),
+                static::existing(['options' => [static::option(['required' => false])]]),
             ],
             'context menu' => [
                 new ShowAvatar,
@@ -128,6 +129,7 @@ class ApplicationCommandsTest extends TestCase
             'added option' => [['options' => []]],
             'removed option' => [['options' => [static::option(), static::option(['name' => 'how'])]]],
             'changed option' => [['options' => [static::option(['required' => true])]]],
+            'autocomplete' => [['options' => [static::option(['autocomplete' => false])]]],
         ];
     }
 
