@@ -232,7 +232,7 @@ class Components
     /**
      * Add a thumbnail to the current section.
      */
-    public function thumbnail(string $url, ?string $description = null, bool $spoiler = false): self
+    public function thumbnail(string $url, ?string $description = null, bool $spoiler = false, string|int|null $size = null): self
     {
         if (! $this->currentSection) {
             throw new Exception('You must create a section before adding a thumbnail.');
@@ -247,6 +247,13 @@ class Components
         if ($spoiler) {
             $thumbnail->setSpoiler();
         }
+
+        $thumbnail->setSize(match ($size) {
+            'large' => Thumbnail::SIZE_LARGE,
+            'medium' => Thumbnail::SIZE_MEDIUM,
+            'small' => Thumbnail::SIZE_SMALL,
+            default => $size,
+        });
 
         $this->currentSection->setAccessory($thumbnail);
         $this->currentSection = null;
