@@ -74,9 +74,7 @@ class EventMakeCommand extends GeneratorCommand
         }
 
         if (! $events->has($event)) {
-            $this->components->error("The <fg=red>{$event}</> event does not exist.");
-
-            return 1;
+            $this->fail("The {$event} event does not exist.");
         }
 
         $event = $events->get($event);
@@ -88,11 +86,18 @@ class EventMakeCommand extends GeneratorCommand
             ->filter(fn ($namespace) => Str::contains($namespace, '\\'))
             ->map(fn ($namespace) => str_replace('?', '', $namespace))
             ->unique()
-            ->map(fn ($namespace) => "use {$namespace};")
+            ->map(fn ($namespace) => class_basename($namespace) === class_basename($name)
+                ? "use {$namespace} as ".class_basename($namespace).'Part;'
+                : "use {$namespace};"
+            )
             ->implode("\n");
 
-        $attributes = collect($attributes)->map(function ($namespace, $attribute) {
+        $attributes = collect($attributes)->map(function ($namespace, $attribute) use ($name) {
             $class = Str::afterLast($namespace, '\\');
+
+            if ($class === class_basename($name)) {
+                $class = "{$class}Part";
+            }
 
             if (Str::startsWith($namespace, '?')) {
                 $class = Str::start($class, '?');

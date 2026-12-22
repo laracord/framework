@@ -1,9 +1,21 @@
 [
     {
+        "ApplicationAuthorized": {
+            "authorization": "Discord\\Parts\\WebSockets\\ApplicationAuthorized",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
         "ApplicationCommandPermissionsUpdate": {
-            "commandPermission": "Discord\\Parts\\Guild\\CommandPermissions",
+            "commandPermission": "Discord\\Parts\\Application\\Command\\CommandPermissions",
             "discord": "Discord\\Discord",
-            "oldCommandPermission": "?Discord\\Parts\\Guild\\CommandPermissions"
+            "oldCommandPermission": "?Discord\\Parts\\Application\\Command\\CommandPermissions"
+        }
+    },
+    {
+        "ApplicationDeauthorized": {
+            "user": "Discord\\Parts\\User\\User",
+            "discord": "Discord\\Discord"
         }
     },
     {
@@ -57,6 +69,62 @@
         }
     },
     {
+        "EntitlementCreate": {
+            "entitlement": "Discord\\Parts\\Application\\Entitlement",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "EntitlementDelete": {
+            "entitlement": "Discord\\Parts\\Application\\Entitlement",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "EntitlementUpdate": {
+            "entitlement": "Discord\\Parts\\Application\\Entitlement",
+            "discord": "Discord\\Discord",
+            "oldEntitlement": "?Discord\\Parts\\Application\\Entitlement"
+        }
+    },
+    {
+        "GameDirectMessageCreate": {
+            "message": "Discord\\Parts\\Channel\\GameDirectMessage",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GameDirectMessageDelete": {
+            "message": "Discord\\Parts\\Channel\\GameDirectMessage",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GameDirectMessageUpdate": {
+            "message": "Discord\\Parts\\Channel\\GameDirectMessage",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GameServerDelete": {
+            "gameServer": "Discord\\Parts\\Monetization\\GameServer",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GameServerUpdate": {
+            "gameServer": "Discord\\Parts\\Monetization\\GameServer",
+            "discord": "Discord\\Discord",
+            "oldGameServer": "?Discord\\Parts\\Monetization\\GameServer"
+        }
+    },
+    {
+        "GuildAuditLogEntryCreate": {
+            "entry": "Discord\\Parts\\Guild\\AuditLog\\Entry",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
         "GuildBanAdd": {
             "ban": "Discord\\Parts\\Guild\\Ban",
             "discord": "Discord\\Discord"
@@ -95,27 +163,45 @@
         }
     },
     {
+        "GuildJoinRequestCreate": {
+            "joinRequest": "Discord\\Parts\\Guild\\JoinRequest\\GuildJoinRequest",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildJoinRequestDelete": {
+            "joinRequest": "Discord\\Parts\\Guild\\JoinRequest\\GuildJoinRequest",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildJoinRequestUpdate": {
+            "joinRequest": "Discord\\Parts\\Guild\\JoinRequest\\GuildJoinRequest",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
         "GuildMemberAdd": {
-            "member": "Discord\\Parts\\User\\Member",
+            "member": "Discord\\Parts\\Guild\\Member\\Member",
             "discord": "Discord\\Discord"
         }
     },
     {
         "GuildMemberRemove": {
-            "member": "Discord\\Parts\\User\\Member",
+            "member": "Discord\\Parts\\Guild\\Member\\Member",
             "discord": "Discord\\Discord"
         }
     },
     {
         "GuildMemberUpdate": {
-            "member": "Discord\\Parts\\User\\Member",
+            "member": "Discord\\Parts\\Guild\\Member\\Member",
             "discord": "Discord\\Discord",
-            "oldMember": "?Discord\\Parts\\User\\Member"
+            "oldMember": "?Discord\\Parts\\Guild\\Member\\Member"
         }
     },
     {
         "GuildRoleCreate": {
-            "role": "Discord\\Parts\\Guild\\Role",
+            "role": "Discord\\Parts\\Guild\\Role\\Role",
             "discord": "Discord\\Discord"
         }
     },
@@ -127,28 +213,46 @@
     },
     {
         "GuildRoleUpdate": {
-            "role": "Discord\\Parts\\Guild\\Role",
+            "role": "Discord\\Parts\\Guild\\Role\\Role",
             "discord": "Discord\\Discord",
-            "oldRole": "?Discord\\Parts\\Guild\\Role"
+            "oldRole": "?Discord\\Parts\\Guild\\Role\\Role"
         }
     },
     {
         "GuildScheduledEventCreate": {
-            "scheduledEvent": "Discord\\Parts\\Guild\\ScheduledEvent",
+            "scheduledEvent": "Discord\\Parts\\Guild\\ScheduledEvent\\ScheduledEvent",
             "discord": "Discord\\Discord"
         }
     },
     {
         "GuildScheduledEventDelete": {
-            "scheduledEvent": "Discord\\Parts\\Guild\\ScheduledEvent",
+            "scheduledEvent": "Discord\\Parts\\Guild\\ScheduledEvent\\ScheduledEvent",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildScheduledEventExceptionCreate": {
+            "exception": "Discord\\Parts\\Guild\\ScheduledEvent\\ScheduledEventException",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildScheduledEventExceptionDelete": {
+            "exception": "Discord\\Parts\\Guild\\ScheduledEvent\\ScheduledEventException",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildScheduledEventExceptionUpdate": {
+            "exception": "Discord\\Parts\\Guild\\ScheduledEvent\\ScheduledEventException",
             "discord": "Discord\\Discord"
         }
     },
     {
         "GuildScheduledEventUpdate": {
-            "scheduledEvent": "Discord\\Parts\\Guild\\ScheduledEvent",
+            "scheduledEvent": "Discord\\Parts\\Guild\\ScheduledEvent\\ScheduledEvent",
             "discord": "Discord\\Discord",
-            "oldScheduledEvent": "?Discord\\Parts\\Guild\\ScheduledEvent"
+            "oldScheduledEvent": "?Discord\\Parts\\Guild\\ScheduledEvent\\ScheduledEvent"
         }
     },
     {
@@ -160,6 +264,31 @@
     {
         "GuildScheduledEventUserRemove": {
             "data": "$data",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildSoundboardSoundCreate": {
+            "sound": "Discord\\Parts\\Guild\\Sound",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildSoundboardSoundDelete": {
+            "sound": "Discord\\Parts\\Guild\\Sound",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "GuildSoundboardSoundUpdate": {
+            "sound": "Discord\\Parts\\Guild\\Sound",
+            "discord": "Discord\\Discord",
+            "oldSound": "?Discord\\Parts\\Guild\\Sound"
+        }
+    },
+    {
+        "GuildSoundboardSoundsUpdate": {
+            "sounds": "?Discord\\Repository\\Guild\\SoundRepository",
             "discord": "Discord\\Discord"
         }
     },
@@ -179,7 +308,7 @@
     },
     {
         "IntegrationCreate": {
-            "integration": "Discord\\Parts\\Guild\\Integration",
+            "integration": "Discord\\Parts\\Guild\\Integration\\Integration",
             "discord": "Discord\\Discord"
         }
     },
@@ -191,9 +320,9 @@
     },
     {
         "IntegrationUpdate": {
-            "integration": "Discord\\Parts\\Guild\\Integration",
+            "integration": "Discord\\Parts\\Guild\\Integration\\Integration",
             "discord": "Discord\\Discord",
-            "oldIntegration": "?Discord\\Parts\\Guild\\Integration"
+            "oldIntegration": "?Discord\\Parts\\Guild\\Integration\\Integration"
         }
     },
     {
@@ -204,7 +333,7 @@
     },
     {
         "InviteCreate": {
-            "invite": "Discord\\Parts\\Channel\\Invite",
+            "invite": "Discord\\Parts\\Invite\\Invite",
             "discord": "Discord\\Discord"
         }
     },
@@ -215,8 +344,26 @@
         }
     },
     {
+        "LobbyMessageCreate": {
+            "message": "Discord\\Parts\\Lobby\\Message",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "LobbyMessageDelete": {
+            "message": "Discord\\Parts\\Lobby\\Message",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "LobbyMessageUpdate": {
+            "message": "Discord\\Parts\\Lobby\\Message",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
         "MessageCreate": {
-            "message": "Discord\\Parts\\Channel\\Message",
+            "message": "Discord\\Parts\\Channel\\Message\\Message",
             "discord": "Discord\\Discord"
         }
     },
@@ -229,6 +376,18 @@
     {
         "MessageDeleteBulk": {
             "messages": "Discord\\Helpers\\Collection",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "MessagePollVoteAdd": {
+            "answer": "Discord\\Parts\\Channel\\Message\\Poll\\PollAnswer",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "MessagePollVoteRemove": {
+            "answer": "Discord\\Parts\\Channel\\Message\\Poll\\PollAnswer",
             "discord": "Discord\\Discord"
         }
     },
@@ -258,21 +417,9 @@
     },
     {
         "MessageUpdate": {
-            "message": "Discord\\Parts\\Channel\\Message",
+            "message": "Discord\\Parts\\Channel\\Message\\Message",
             "discord": "Discord\\Discord",
-            "oldMessage": "?Discord\\Parts\\Channel\\Message"
-        }
-    },
-    {
-        "MessagePollVoteAdd": {
-            "answer": "Discord\\Parts\\Channel\\Poll\\PollAnswer",
-            "discord": "Discord\\Discord"
-        }
-    },
-    {
-        "MessagePollVoteRemove": {
-            "answer": "Discord\\Parts\\Channel\\Poll\\PollAnswer",
-            "discord": "Discord\\Discord"
+            "oldMessage": "?Discord\\Parts\\Channel\\Message\\Message"
         }
     },
     {
@@ -282,27 +429,58 @@
         }
     },
     {
+        "RateLimited": {
+            "rateLimited": "Discord\\Parts\\WebSockets\\RateLimited",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "SoundboardSounds": {
+            "sounds": "?Discord\\Repository\\Guild\\SoundRepository",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
         "StageInstanceCreate": {
-            "stageInstance": "Discord\\Parts\\Channel\\StageInstance",
+            "stageInstance": "Discord\\Parts\\StageInstance\\StageInstance",
             "discord": "Discord\\Discord"
         }
     },
     {
         "StageInstanceDelete": {
-            "stageInstance": "Discord\\Parts\\Channel\\StageInstance",
+            "stageInstance": "Discord\\Parts\\StageInstance\\StageInstance",
             "discord": "Discord\\Discord"
         }
     },
     {
         "StageInstanceUpdate": {
-            "stageInstance": "Discord\\Parts\\Channel\\StageInstance",
+            "stageInstance": "Discord\\Parts\\StageInstance\\StageInstance",
             "discord": "Discord\\Discord",
-            "oldStageInstance": "?Discord\\Parts\\Channel\\StageInstance"
+            "oldStageInstance": "?Discord\\Parts\\StageInstance\\StageInstance"
+        }
+    },
+    {
+        "SubscriptionCreate": {
+            "subscription": "Discord\\Parts\\SKU\\Subscription",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "SubscriptionDelete": {
+            "subscription": "Discord\\Parts\\SKU\\Subscription",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "SubscriptionUpdate": {
+            "subscription": "Discord\\Parts\\SKU\\Subscription",
+            "discord": "Discord\\Discord",
+            "oldSubscription": "?Discord\\Parts\\SKU\\Subscription"
         }
     },
     {
         "ThreadCreate": {
-            "thread": "Discord\\Parts\\Thread\\Thread",
+            "thread": "Discord\\Parts\\Channel\\Thread\\Thread",
             "discord": "Discord\\Discord"
         }
     },
@@ -320,21 +498,21 @@
     },
     {
         "ThreadMemberUpdate": {
-            "threadMember": "Discord\\Parts\\Thread\\Member",
+            "threadMember": "Discord\\Parts\\Channel\\Thread\\Member",
             "discord": "Discord\\Discord"
         }
     },
     {
         "ThreadMembersUpdate": {
-            "thread": "Discord\\Parts\\Thread\\Thread",
+            "thread": "Discord\\Parts\\Channel\\Thread\\Thread",
             "discord": "Discord\\Discord"
         }
     },
     {
         "ThreadUpdate": {
-            "thread": "Discord\\Parts\\Thread\\Thread",
+            "thread": "Discord\\Parts\\Channel\\Thread\\Thread",
             "discord": "Discord\\Discord",
-            "oldThread": "?Discord\\Parts\\Thread\\Thread"
+            "oldThread": "?Discord\\Parts\\Channel\\Thread\\Thread"
         }
     },
     {
@@ -348,6 +526,24 @@
             "user": "Discord\\Parts\\User\\User",
             "discord": "Discord\\Discord",
             "oldUser": "?Discord\\Parts\\User\\User"
+        }
+    },
+    {
+        "VoiceChannelEffectSend": {
+            "effect": "Discord\\Parts\\WebSockets\\VoiceChannelEffect",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "VoiceChannelStartTimeUpdate": {
+            "channel": "Discord\\Parts\\WebSockets\\ChannelInfoChannel",
+            "discord": "Discord\\Discord"
+        }
+    },
+    {
+        "VoiceChannelStatusUpdate": {
+            "channel": "Discord\\Parts\\WebSockets\\ChannelInfoChannel",
+            "discord": "Discord\\Discord"
         }
     },
     {
