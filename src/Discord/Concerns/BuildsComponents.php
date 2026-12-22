@@ -2,6 +2,7 @@
 
 namespace Laracord\Discord\Concerns;
 
+use Closure;
 use Discord\Builders\Components\Button;
 use Discord\Builders\Components\Interactive;
 use Discord\Builders\Components\SelectMenu;
@@ -105,7 +106,7 @@ trait BuildsComponents
         }
 
         return $value
-            ? $button->setListener($value, $this->bot->discord())
+            ? $button->setListener($this->createListener($value), $this->bot->discord())
             : $button;
     }
 
@@ -132,12 +133,20 @@ trait BuildsComponents
         $this->applyCustomId($select, $id, $route);
 
         if ($listener) {
-            $select->setListener($listener, $this->bot->discord());
+            $select->setListener($this->createListener($listener), $this->bot->discord());
         }
 
         $this->applyOptions($select, $options ?? [], 'select menu');
 
         return $select;
+    }
+
+    /**
+     * Create a listener that may wait without blocking the bot.
+     */
+    protected function createListener(callable $listener): Closure
+    {
+        return fn (mixed ...$arguments) => $this->bot->dispatch(fn () => $listener(...$arguments));
     }
 
     /**

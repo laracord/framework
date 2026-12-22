@@ -110,7 +110,7 @@ trait HasCommands
                 return;
             }
 
-            rescue(fn () => $command->maybeHandle($message, $parts->all()));
+            $this->dispatch(fn () => $command->maybeHandle($message, $parts->all()));
         });
     }
 

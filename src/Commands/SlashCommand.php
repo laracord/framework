@@ -8,11 +8,13 @@ use Discord\Parts\Interactions\Command\Choice;
 use Discord\Parts\Interactions\Command\Command as DiscordCommand;
 use Discord\Parts\Interactions\Command\Option;
 use Discord\Parts\Interactions\Interaction;
+use Fiber;
 use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Laracord\Commands\Contracts\SlashCommand as SlashCommandContract;
 use Laracord\Commands\Middleware\Context;
+use WeakMap;
 
 abstract class SlashCommand extends ApplicationCommand implements SlashCommandContract
 {
@@ -24,11 +26,9 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
     protected $options = [];
 
     /**
-     * The parsed command options.
-     *
-     * @var array
+     * The parsed options of each running handler.
      */
-    protected $parsedOptions = [];
+    protected ?WeakMap $parsedOptions = null;
 
     /**
      * Create a Discord command instance.
@@ -166,7 +166,9 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     protected function parseOptions(Interaction $interaction): void
     {
-        $this->parsedOptions = json_decode($interaction->data->options->serialize(), true);
+        $this->parsedOptions ??= new WeakMap;
+
+        $this->parsedOptions[Fiber::getCurrent() ?? $this] = json_decode($interaction->data->options->serialize(), true);
     }
 
     /**
@@ -174,7 +176,7 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     protected function getOptions(): array
     {
-        return $this->parsedOptions ?? [];
+        return $this->parsedOptions[Fiber::getCurrent() ?? $this] ?? [];
     }
 
     /**
@@ -182,7 +184,7 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
      */
     protected function clearOptions(): void
     {
-        $this->parsedOptions = [];
+        unset($this->parsedOptions[Fiber::getCurrent() ?? $this]);
     }
 
     /**

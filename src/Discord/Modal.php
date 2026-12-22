@@ -304,7 +304,9 @@ class Modal
             $this->getCustomId(),
             $this->getComponents(),
             $this->submit
-                ? fn (Interaction $interaction, $components) => ($this->submit)($interaction, $components, $this->getValues($interaction))
+                ? fn (Interaction $interaction, $components) => app('bot')->dispatch(
+                    fn () => ($this->submit)($interaction, $components, $this->getValues($interaction))
+                )
                 : null
         );
     }

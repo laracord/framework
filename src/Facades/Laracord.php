@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Carbon\Carbon getUptime() Retrieve the bot uptime
  * @method static bool isBooted() Determine if the bot is booted
  * @method static \React\Promise\PromiseInterface async(callable $callback) Perform an asynchronous operation
+ * @method static \React\Promise\PromiseInterface dispatch(callable $handler) Run a handler and allow others to run while it is waiting
  * @method static self registerHook(\Laracord\Bot\Hook|string $hook, callable $callback) Register a hook callback
  * @method static \Illuminate\Support\Collection getPrefixes() Retrieve the command prefixes
  * @method static string getPrefix() Retrieve the primary prefix

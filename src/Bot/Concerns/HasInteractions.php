@@ -126,7 +126,7 @@ trait HasInteractions
                 ->partition(fn ($route, $name) => Str::contains($name, '{'));
 
             if ($route = $static->get($id)) {
-                return rescue(fn () => $this->processInteractionMiddleware($interaction, fn ($interaction) => $route($interaction)));
+                return $this->dispatch(fn () => $this->processInteractionMiddleware($interaction, fn ($interaction) => $route($interaction)));
             }
 
             $routeName = $dynamic
@@ -156,7 +156,7 @@ trait HasInteractions
                 }
             }
 
-            rescue(fn () => $this->processInteractionMiddleware(
+            $this->dispatch(fn () => $this->processInteractionMiddleware(
                 $interaction,
                 fn ($interaction) => $route($interaction, ...$parameters)
             ));

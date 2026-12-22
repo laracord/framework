@@ -141,7 +141,7 @@ trait HasApplicationCommands
 
                 $this->discord->listenCommand(
                     $name,
-                    fn ($interaction) => rescue(fn () => $menu->maybeHandle($interaction))
+                    fn ($interaction) => $this->dispatch(fn () => $menu->maybeHandle($interaction))
                 );
 
                 $this->contextMenus[$menu::class] = $menu;
@@ -167,8 +167,10 @@ trait HasApplicationCommands
             if ($subcommands->isNotEmpty()) {
                 $subcommands->each(fn ($names) => $this->discord->listenCommand(
                     $names,
-                    fn ($interaction) => rescue(fn () => $command->maybeHandle($interaction)),
-                    fn ($interaction) => rescue(fn () => $command->maybeHandleAutocomplete($interaction))
+                    fn ($interaction) => $this->dispatch(fn () => $command->maybeHandle($interaction)),
+                    fn ($interaction) => $this->dispatch(fn () => $interaction->autoCompleteResult(
+                        $command->maybeHandleAutocomplete($interaction)
+                    ))
                 ));
 
                 return;
@@ -176,8 +178,10 @@ trait HasApplicationCommands
 
             $this->discord->listenCommand(
                 $name,
-                fn ($interaction) => rescue(fn () => $command->maybeHandle($interaction)),
-                fn ($interaction) => rescue(fn () => $command->maybeHandleAutocomplete($interaction))
+                fn ($interaction) => $this->dispatch(fn () => $command->maybeHandle($interaction)),
+                fn ($interaction) => $this->dispatch(fn () => $interaction->autoCompleteResult(
+                    $command->maybeHandleAutocomplete($interaction)
+                ))
             );
 
             $this->slashCommands[$command::class] = $command;

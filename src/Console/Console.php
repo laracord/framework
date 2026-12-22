@@ -20,6 +20,8 @@ use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Throwable;
 
+use function React\Async\async;
+
 class Console
 {
     use Concerns\CallsCommands,
@@ -72,7 +74,7 @@ class Console
 
         $this->components = $this->laravel->make(Factory::class, ['output' => $this->output]);
 
-        $this->stdio->on('data', fn (string $data) => $this->handle(trim($data)));
+        $this->stdio->on('data', fn (string $data) => async($this->handle(...))(trim($data)));
         $this->stdio->on('end', fn () => $this->handle('shutdown'));
     }
 

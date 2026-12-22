@@ -2,13 +2,10 @@
 
 namespace Laracord\Testing\Fakes;
 
-use React\EventLoop\LoopInterface;
+use Laracord\Foundation\FiberLoop;
 use React\EventLoop\TimerInterface;
 
-use function React\Async\async;
-use function React\Async\delay;
-
-class LoopFake implements LoopInterface
+class LoopFake extends FiberLoop
 {
     /**
      * The active timers.
@@ -18,55 +15,15 @@ class LoopFake implements LoopInterface
     protected array $timers = [];
 
     /**
-     * Create a new loop fake instance.
-     */
-    public function __construct(protected LoopInterface $loop)
-    {
-        //
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function addReadStream($stream, $listener)
-    {
-        $this->loop->addReadStream($stream, $listener);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function addWriteStream($stream, $listener)
-    {
-        $this->loop->addWriteStream($stream, $listener);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function removeReadStream($stream)
-    {
-        $this->loop->removeReadStream($stream);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function removeWriteStream($stream)
-    {
-        $this->loop->removeWriteStream($stream);
-    }
-
-    /**
      * {@inheritdoc}
      */
     public function addTimer($interval, $callback)
     {
-        $timer = $this->loop->addTimer($interval, $this->async(function (TimerInterface $timer) use ($callback) {
+        $timer = parent::addTimer($interval, function (TimerInterface $timer) use ($callback) {
             unset($this->timers[spl_object_id($timer)]);
 
             $callback($timer);
-        }));
+        });
 
         return $this->timers[spl_object_id($timer)] = $timer;
     }
@@ -76,7 +33,7 @@ class LoopFake implements LoopInterface
      */
     public function addPeriodicTimer($interval, $callback)
     {
-        $timer = $this->loop->addPeriodicTimer($interval, $this->async($callback));
+        $timer = parent::addPeriodicTimer($interval, $callback);
 
         return $this->timers[spl_object_id($timer)] = $timer;
     }
@@ -88,7 +45,7 @@ class LoopFake implements LoopInterface
     {
         unset($this->timers[spl_object_id($timer)]);
 
-        $this->loop->cancelTimer($timer);
+        parent::cancelTimer($timer);
     }
 
     /**
@@ -97,14 +54,6 @@ class LoopFake implements LoopInterface
     public function cancelTimers(): void
     {
         array_map($this->cancelTimer(...), $this->timers);
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function futureTick($listener)
-    {
-        $this->loop->futureTick($this->async($listener));
     }
 
     /**
@@ -121,35 +70,5 @@ class LoopFake implements LoopInterface
     public function removeSignal($signal, $listener)
     {
         //
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function run()
-    {
-        $this->loop->run();
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function stop()
-    {
-        $this->loop->stop();
-    }
-
-    /**
-     * Allow the callback to await while a test is waiting for it.
-     */
-    protected function async(callable $callback): callable
-    {
-        return async(function (mixed ...$arguments) use ($callback) {
-            try {
-                $callback(...$arguments);
-            } finally {
-                delay(0);
-            }
-        });
     }
 }

@@ -70,11 +70,11 @@ abstract class Task implements TaskContract
 
         $this->timer = $this->bot()->getLoop()->addPeriodicTimer(
             $this->getInterval(),
-            fn () => $this->resolveHandler()
+            fn () => $this->bot()->dispatch(fn () => $this->resolveHandler())
         );
 
         if ($this->eager) {
-            $this->bot()->getLoop()->futureTick(fn () => $this->resolveHandler());
+            $this->bot()->getLoop()->futureTick(fn () => $this->bot()->dispatch(fn () => $this->resolveHandler()));
         }
 
         $this->bot()->logger->info("The <fg=blue>{$this->getName()}</> task has been booted.");

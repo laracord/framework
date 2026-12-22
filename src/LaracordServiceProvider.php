@@ -18,6 +18,7 @@ use Laracord\Console\Commands;
 use Laracord\Console\Console;
 use Laracord\Console\Prompts;
 use Laracord\Discord\Message;
+use Laracord\Foundation\FiberLoop;
 use Laracord\Sharding\ShardClient;
 use React\EventLoop\Loop;
 use React\EventLoop\LoopInterface;
@@ -29,6 +30,9 @@ use React\Stream\WritableResourceStream;
 use React\Stream\WritableStreamInterface;
 use Symfony\Component\Console\Input\StringInput;
 use Symfony\Component\Console\Output\ConsoleOutput;
+
+use function React\Async\await;
+use function React\Promise\resolve;
 
 abstract class LaracordServiceProvider extends ServiceProvider
 {
@@ -109,7 +113,7 @@ abstract class LaracordServiceProvider extends ServiceProvider
      */
     protected function registerLoop(): void
     {
-        $this->app->singleton(LoopInterface::class, fn () => Loop::get());
+        $this->app->singleton(LoopInterface::class, fn () => new FiberLoop(Loop::get()));
         $this->app->alias(LoopInterface::class, 'bot.loop');
     }
 
@@ -222,8 +226,8 @@ abstract class LaracordServiceProvider extends ServiceProvider
     {
         Repository::macro('getAsync', fn (string $key) => Laracord::handleAsync(fn () => $this->get($key)));
         Repository::macro('putAsync', fn (string $key, mixed $value, int $seconds) => Laracord::handleAsync(fn () => $this->put($key, $value, $seconds)));
-        Repository::macro('rememberAsync', fn (string $key, int $seconds, callable $callback) => Laracord::handleAsync(fn () => $this->remember($key, $seconds, $callback)));
-        Repository::macro('rememberForeverAsync', fn (string $key, callable $callback) => Laracord::handleAsync(fn () => $this->rememberForever($key, $callback)));
+        Repository::macro('rememberAsync', fn (string $key, int $seconds, callable $callback) => Laracord::handleAsync(fn () => $this->remember($key, $seconds, fn () => await(resolve($callback())))));
+        Repository::macro('rememberForeverAsync', fn (string $key, callable $callback) => Laracord::handleAsync(fn () => $this->rememberForever($key, fn () => await(resolve($callback())))));
 
         Http::macro('getAsync', fn (string $url, array|string|null $query = []) => Laracord::handleAsync(fn () => Http::get($url, $query)));
         Http::macro('postAsync', fn (string $url, array $data = []) => Laracord::handleAsync(fn () => Http::post($url, $data)));

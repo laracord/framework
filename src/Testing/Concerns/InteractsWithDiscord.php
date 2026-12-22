@@ -157,6 +157,10 @@ trait InteractsWithDiscord
 
         $this->tick();
 
+        for ($i = 0; $i < 100 && $this->bot()->hasRunningHandlers(); $i++) {
+            $this->tick(0.01);
+        }
+
         if ($this->reported) {
             throw $this->reported[0];
         }
@@ -326,7 +330,7 @@ trait InteractsWithDiscord
             $this->fail("The [{$task}] task is not registered.");
         }
 
-        return $this->perform(fn () => $this->app->call([$instance, 'handle']));
+        return $this->perform(fn () => $this->bot()->dispatch(fn () => $this->app->call([$instance, 'handle'])));
     }
 
     /**
