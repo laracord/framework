@@ -49,6 +49,15 @@ class InteractsWithDiscordTest extends TestCase
         $this->assertTrue($this->bot()->isBooted());
     }
 
+    public function test_the_bot_can_be_booted_without_an_application(): void
+    {
+        rmdir("{$this->basePath}/app");
+        unlink("{$this->basePath}/composer.json");
+
+        $this->assertTrue($this->boot()->isBooted());
+        $this->assertSame('App\\', $this->app->getNamespace());
+    }
+
     public function test_requests_are_never_sent_to_discord(): void
     {
         $this->discord();

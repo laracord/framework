@@ -64,6 +64,16 @@ class Application extends BaseApplication
     }
 
     /**
+     * Get the application namespace.
+     */
+    public function getNamespace(): string
+    {
+        return is_dir($this->path())
+            ? parent::getNamespace()
+            : 'App\\';
+    }
+
+    /**
      * Determine if the application is running from a build.
      */
     public function isBuilt(): bool
