@@ -3,6 +3,7 @@
 namespace Laracord;
 
 use Carbon\Carbon;
+use Discord\WebSockets\Op;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -97,6 +98,8 @@ class Laracord
 
         $this->callHook(Hook::BEFORE_BOOT);
 
+        $this->discord->on('disconnected', $this->handleDisconnect(...));
+
         $this->discord->on('init', function () {
             rescue(fn () => $this->bootApplicationCommands());
             rescue(fn () => $this->bootCommands());
@@ -134,6 +137,20 @@ class Laracord
                 $this->console->newLine()->showPrompt();
             }));
         });
+    }
+
+    /**
+     * Shut down the bot when Discord refuses the connection.
+     */
+    protected function handleDisconnect(int $code, string $reason): void
+    {
+        if ($this->shards()->isManaged() || ! in_array($code, Op::getCriticalCloseCodes())) {
+            return;
+        }
+
+        $this->getLogger()->error("Discord refused the connection: {$reason}");
+
+        $this->shutdown(1);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Laracord\Tests\Bot;
 
+use Discord\WebSockets\Op;
 use Error;
 use Illuminate\Support\Facades\Exceptions;
 use Laracord\Bot\Hook;
@@ -94,6 +95,30 @@ class BootTest extends TestCase
             Hook::AFTER_BOOT,
             Hook::AFTER_RESTART,
         ], $hooks);
+    }
+
+    public function test_the_bot_stops_when_discord_refuses_the_connection(): void
+    {
+        $bot = new class($this->app) extends Laracord
+        {
+            public ?int $exitCode = null;
+
+            public function shutdown(int $code = 0): void
+            {
+                $this->exitCode = $code;
+            }
+        };
+
+        $this->app->instance(Laracord::class, $bot);
+
+        $this->boot();
+
+        $bot->discord->emit('disconnected', [Op::CLOSE_ABNORMAL, 'Connection lost.', $bot->discord]);
+        $this->assertNull($bot->exitCode);
+
+        $bot->discord->emit('disconnected', [Op::CLOSE_INVALID_TOKEN, 'Authentication failed.', $bot->discord]);
+        $this->assertLogged('Discord refused the connection: Authentication failed.');
+        $this->assertSame(1, $bot->exitCode);
     }
 
     public function test_the_voice_client_is_disabled_by_default(): void
