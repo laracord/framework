@@ -2,11 +2,13 @@
 
 namespace Laracord\Tests\Discord;
 
+use Closure;
 use Discord\Builders\Components\Button;
 use Discord\Builders\Components\ComponentObject;
 use Discord\Builders\Components\MenuActionItem;
 use Discord\Builders\Components\TextDisplay;
 use Discord\Builders\Components\Thumbnail;
+use Discord\Parts\Interactions\Interaction;
 use Laracord\Discord\Components;
 use Laracord\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -201,6 +203,65 @@ class ComponentsTest extends TestCase
         $this->click('Click');
 
         $this->assertTrue($clicked);
+    }
+
+    public function test_routes_are_prefixed_when_added_to_a_message(): void
+    {
+        $votes = [];
+
+        $this->bot()->registerInteractions('poll', [
+            'vote:{pizza}' => function (Interaction $interaction, string $pizza) use (&$votes) {
+                $votes[] = $pizza;
+            },
+        ]);
+
+        $components = Components::make()
+            ->button('Cheese', route: 'vote:cheese')
+            ->overflow([['Olives', 'route' => 'vote:olives']])
+            ->collapsible('More', fn (Components $components) => $components->button('Mushroom', route: 'vote:mushroom'));
+
+        $this->message()->routePrefix('poll')->withComponents($components)->send('200');
+
+        $this->click('Cheese')->click('Olives')->click('Mushroom');
+
+        $this->assertSame(['cheese', 'olives', 'mushroom'], $votes);
+    }
+
+    #[DataProvider('prefixedRoutes')]
+    public function test_routes_with_a_prefix_are_kept(Closure $components, string $route): void
+    {
+        $components = $components();
+
+        $this->message()->routePrefix('poll')->withComponents($components);
+
+        [$container] = $this->render($components);
+
+        $this->assertSame($route, $container['components'][0]['components'][0]['custom_id']);
+    }
+
+    /**
+     * The components with a prefixed route.
+     */
+    public static function prefixedRoutes(): array
+    {
+        return [
+            'route' => [fn () => Components::make()->button('Order', route: 'pizza@order:1'), 'pizza@order:1'],
+            'components' => [fn () => Components::make()->routePrefix('pizza')->button('Order', route: 'order:1'), 'pizza@order:1'],
+            'parameter' => [fn () => Components::make()->button('Order', route: 'order:alice@example.com'), 'poll@order:alice@example.com'],
+        ];
+    }
+
+    public function test_components_can_be_reused_by_other_commands(): void
+    {
+        $components = Components::make()->button('Order', route: 'order');
+
+        foreach (['pizza', 'pasta'] as $command) {
+            $this->message()->routePrefix($command)->withComponents($components);
+
+            [$container] = $this->render($components);
+
+            $this->assertSame("{$command}@order", $container['components'][0]['components'][0]['custom_id']);
+        }
     }
 
     public function test_buttons_require_an_action(): void

@@ -7,6 +7,7 @@ use Discord\Builders\Components\Button;
 use Discord\Builders\Components\Interactive;
 use Discord\Builders\Components\SelectMenu;
 use Exception;
+use Illuminate\Support\Str;
 
 trait BuildsComponents
 {
@@ -27,6 +28,11 @@ trait BuildsComponents
      * The interaction route prefix.
      */
     protected ?string $routePrefix = null;
+
+    /**
+     * The components with a route that does not have a prefix.
+     */
+    protected array $unprefixedRoutes = [];
 
     /**
      * Set the interaction route prefix.
@@ -156,12 +162,20 @@ trait BuildsComponents
             $component->setCustomId($id);
         }
 
-        if ($route) {
-            $route = $this->getRoutePrefix()
-                ? "{$this->getRoutePrefix()}@{$route}"
-                : $route;
+        if (! $route) {
+            return;
+        }
 
-            $component->setCustomId($route);
+        if ($this->getRoutePrefix()) {
+            $component->setCustomId("{$this->getRoutePrefix()}@{$route}");
+
+            return;
+        }
+
+        $component->setCustomId($route);
+
+        if (! Str::contains(Str::before($route, ':'), '@')) {
+            $this->unprefixedRoutes[] = [$component, $route];
         }
     }
 }

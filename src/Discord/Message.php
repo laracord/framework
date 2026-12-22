@@ -1324,6 +1324,10 @@ class Message
             $components = $instance;
         }
 
+        if ($this->routePrefix) {
+            $components->prefixRoutes($this->routePrefix);
+        }
+
         $this->addComponents($components->getComponents());
 
         return $this;

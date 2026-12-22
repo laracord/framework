@@ -71,6 +71,18 @@ class Components
     }
 
     /**
+     * Add the prefix to the routes that do not have one.
+     */
+    public function prefixRoutes(string $routePrefix): self
+    {
+        foreach ($this->unprefixedRoutes as [$component, $route]) {
+            $component->setCustomId("{$routePrefix}@{$route}");
+        }
+
+        return $this;
+    }
+
+    /**
      * Start a new container.
      */
     public function container(string|int|null $accentColor = null, bool $spoiler = false): self
@@ -398,6 +410,11 @@ class Components
             ->routePrefix($this->getRoutePrefix());
 
         $components($instance);
+
+        $this->unprefixedRoutes = [
+            ...$this->unprefixedRoutes,
+            ...$instance->unprefixedRoutes,
+        ];
 
         $children = collect($instance->getComponents())
             ->flatMap(fn (Container $container) => $container->getComponents())
