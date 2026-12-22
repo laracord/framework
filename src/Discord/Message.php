@@ -327,7 +327,7 @@ class Message
     public function sendTo(mixed $user): ?PromiseInterface
     {
         if (is_numeric($user)) {
-            $member = $this->bot->discord()->users->get('id', $user);
+            $member = $this->findUser($user);
 
             if (! $member) {
                 $this->bot->getLogger()->error("Could not find user <fg=red>{$user}</> to send message");
@@ -554,7 +554,7 @@ class Message
     public function channel(mixed $channel): self
     {
         if (is_numeric($channel)) {
-            $channel = $this->bot->discord()->getChannel($channel) ?? $this->findThread($channel);
+            $channel = $this->findChannel($channel);
         }
 
         if ($channel instanceof ChannelMessage) {
@@ -568,6 +568,38 @@ class Message
         $this->channel = $channel;
 
         return $this;
+    }
+
+    /**
+     * Find a user by their ID.
+     */
+    protected function findUser(string $id): ?User
+    {
+        $discord = $this->bot->discord();
+
+        if ($user = $discord->users->get('id', $id)) {
+            return $user;
+        }
+
+        return $this->bot->isShard()
+            ? new User($discord, ['id' => $id], true)
+            : null;
+    }
+
+    /**
+     * Find a channel or thread by its ID.
+     */
+    protected function findChannel(string $id): Channel|Thread|null
+    {
+        $discord = $this->bot->discord();
+
+        if ($channel = $discord->getChannel($id) ?? $this->findThread($id)) {
+            return $channel;
+        }
+
+        return $this->bot->isShard()
+            ? new Channel($discord, ['id' => $id, 'type' => Channel::TYPE_GUILD_TEXT], true)
+            : null;
     }
 
     /**

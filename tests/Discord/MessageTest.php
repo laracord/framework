@@ -285,6 +285,17 @@ class MessageTest extends TestCase
         $this->assertLogged('Could not find user 404');
     }
 
+    public function test_messages_can_be_sent_to_the_channels_and_users_of_other_shards(): void
+    {
+        $this->bot()->setShard(0, 2);
+        $this->fakeResponse('POST users/@me/channels', ['id' => '800', 'type' => 1]);
+
+        $this->message('Hello')->send('404');
+        $this->message('Hello')->sendTo('505');
+
+        $this->assertRequestSent('POST channels/404/messages')->assertRequestSent('POST channels/800/messages');
+    }
+
     public function test_messages_can_be_sent_using_a_webhook(): void
     {
         $this->createWebhook();
