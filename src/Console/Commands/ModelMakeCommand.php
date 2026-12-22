@@ -5,13 +5,25 @@ namespace Laracord\Console\Commands;
 use Illuminate\Foundation\Console\ModelMakeCommand as FoundationModelMakeCommand;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Input\InputInterface;
-use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 
 use function Laravel\Prompts\multiselect;
 
 class ModelMakeCommand extends FoundationModelMakeCommand
 {
+    /**
+     * The signature of the command.
+     *
+     * @var string
+     */
+    protected $signature = 'make:model
+                            {name : The name of the model}
+                            {--a|all : Generate migration, factory, and seed classes for the model}
+                            {--f|factory : Create a new factory for the model}
+                            {--force : Create the class even if the model already exists}
+                            {--m|migration : Create a new migration file for the model}
+                            {--s|seed : Create a new seeder for the model}';
+
     /**
      * Execute the console command.
      *
@@ -105,22 +117,6 @@ class ModelMakeCommand extends FoundationModelMakeCommand
     protected function getStub()
     {
         return $this->resolveStubPath('/stubs/model.stub');
-    }
-
-    /**
-     * Get the console command options.
-     *
-     * @return array
-     */
-    protected function getOptions()
-    {
-        return [
-            ['all', 'a', InputOption::VALUE_NONE, 'Generate migration, factory, and seed classes for the model'],
-            ['factory', 'f', InputOption::VALUE_NONE, 'Create a new factory for the model'],
-            ['force', null, InputOption::VALUE_NONE, 'Create the class even if the model already exists'],
-            ['migration', 'm', InputOption::VALUE_NONE, 'Create a new migration file for the model'],
-            ['seed', 's', InputOption::VALUE_NONE, 'Create a new seeder for the model'],
-        ];
     }
 
     /**

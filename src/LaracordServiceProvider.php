@@ -28,13 +28,13 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Translation\TranslationServiceProvider;
 use Illuminate\Validation\ValidationServiceProvider;
 use Illuminate\View\ViewServiceProvider;
-use Intonate\TinkerZero\TinkerZeroServiceProvider;
 use Laracord\Console\Commands;
 use Laracord\Console\Console;
 use Laracord\Console\Prompts;
 use Laracord\Discord\Message;
 use Laracord\Http\Kernel;
 use Laracord\Http\Providers\RouteServiceProvider;
+use Laravel\Tinker\TinkerServiceProvider;
 use LaravelZero\Framework\Components\Database\Provider as DatabaseProvider;
 use LaravelZero\Framework\Components\Log\Provider as LogProvider;
 use React\EventLoop\Loop;
@@ -70,7 +70,7 @@ abstract class LaracordServiceProvider extends AggregateServiceProvider
         AuthServiceProvider::class,
         ContextServiceProvider::class,
         RouteServiceProvider::class,
-        TinkerZeroServiceProvider::class,
+        TinkerServiceProvider::class,
     ];
 
     abstract public function bot(Laracord $bot): Laracord;

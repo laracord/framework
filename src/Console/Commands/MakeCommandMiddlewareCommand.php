@@ -2,6 +2,7 @@
 
 namespace Laracord\Console\Commands;
 
+use Illuminate\Console\GeneratorCommand;
 use Illuminate\Foundation\Console\ConsoleMakeCommand as FoundationConsoleMakeCommand;
 
 class MakeCommandMiddlewareCommand extends FoundationConsoleMakeCommand
@@ -9,7 +10,9 @@ class MakeCommandMiddlewareCommand extends FoundationConsoleMakeCommand
     /**
      * {@inheritdoc}
      */
-    protected $name = 'make:command-middleware';
+    protected $signature = 'make:command-middleware
+                            {name : The name of the command middleware}
+                            {--f|force : Create the class even if the command middleware already exists}';
 
     /**
      * {@inheritdoc}
@@ -19,9 +22,22 @@ class MakeCommandMiddlewareCommand extends FoundationConsoleMakeCommand
     /**
      * {@inheritdoc}
      */
+    protected $type = 'Command middleware';
+
+    /**
+     * {@inheritdoc}
+     */
     protected function getNameInput(): string
     {
         return ucfirst(parent::getNameInput());
+    }
+
+    /**
+     * {@inheritdoc}
+     */
+    protected function replaceClass($stub, $name): string
+    {
+        return GeneratorCommand::replaceClass($stub, $name);
     }
 
     /**
