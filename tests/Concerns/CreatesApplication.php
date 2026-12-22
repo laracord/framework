@@ -4,6 +4,7 @@ namespace Laracord\Tests\Concerns;
 
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Application as BaseApplication;
 use Laracord\Application;
 use Laracord\Console\Console;
 use Laracord\Tests\Fakes\BufferedConsoleOutput;
@@ -26,7 +27,7 @@ trait CreatesApplication
     /**
      * {@inheritdoc}
      */
-    public function createApplication(): Application
+    public function createApplication(): BaseApplication
     {
         $this->createSkeleton();
 
@@ -46,7 +47,7 @@ trait CreatesApplication
     /**
      * Make a new application instance.
      */
-    protected function makeApplication(): Application
+    protected function makeApplication(): BaseApplication
     {
         return Application::configure(basePath: $this->basePath)->create();
     }

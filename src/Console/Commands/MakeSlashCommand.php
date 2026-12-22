@@ -4,11 +4,14 @@ namespace Laracord\Console\Commands;
 
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Support\Str;
+use Laracord\Console\Commands\Concerns\ResolvesNamespace;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
 class MakeSlashCommand extends GeneratorCommand
 {
+    use ResolvesNamespace;
+
     /**
      * The command name.
      *
@@ -74,7 +77,7 @@ class MakeSlashCommand extends GeneratorCommand
      */
     protected function getDefaultNamespace($rootNamespace)
     {
-        return $rootNamespace.'\SlashCommands';
+        return $this->resolveNamespace($rootNamespace, 'SlashCommands');
     }
 
     /**

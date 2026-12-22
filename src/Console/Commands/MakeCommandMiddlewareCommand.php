@@ -4,9 +4,12 @@ namespace Laracord\Console\Commands;
 
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Foundation\Console\ConsoleMakeCommand as FoundationConsoleMakeCommand;
+use Laracord\Console\Commands\Concerns\ResolvesNamespace;
 
 class MakeCommandMiddlewareCommand extends FoundationConsoleMakeCommand
 {
+    use ResolvesNamespace;
+
     /**
      * {@inheritdoc}
      */
@@ -57,6 +60,6 @@ class MakeCommandMiddlewareCommand extends FoundationConsoleMakeCommand
      */
     protected function getDefaultNamespace($rootNamespace): string
     {
-        return $rootNamespace.'\Commands\Middleware';
+        return $this->resolveNamespace($rootNamespace, 'Commands\Middleware');
     }
 }

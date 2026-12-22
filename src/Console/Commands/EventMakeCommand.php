@@ -3,8 +3,12 @@
 namespace Laracord\Console\Commands;
 
 use Illuminate\Console\GeneratorCommand;
+use Illuminate\Contracts\Foundation\Application as ApplicationContract;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Laracord\Application;
+use Laracord\Console\Commands\Concerns\ResolvesNamespace;
 use Laracord\Events\Event;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
@@ -14,6 +18,8 @@ use function Laravel\Prompts\select;
 
 class EventMakeCommand extends GeneratorCommand
 {
+    use ResolvesNamespace;
+
     /**
      * The command name.
      *
@@ -34,6 +40,18 @@ class EventMakeCommand extends GeneratorCommand
      * @var string
      */
     protected $type = 'Discord event';
+
+    /**
+     * Create a new command instance.
+     */
+    public function __construct(Filesystem $files, ApplicationContract $app)
+    {
+        if (! $app instanceof Application) {
+            $this->name = 'make:discord-event';
+        }
+
+        parent::__construct($files);
+    }
 
     /**
      * Replace the class name for the given stub.
@@ -128,11 +146,11 @@ class EventMakeCommand extends GeneratorCommand
      */
     protected function getStub()
     {
-        $relativePath = '/stubs/event.stub';
+        $customPath = $this->laravel->basePath('stubs/'.Str::after($this->getName(), 'make:').'.stub');
 
-        return file_exists($customPath = $this->laravel->basePath(trim($relativePath, '/')))
+        return file_exists($customPath)
             ? $customPath
-            : __DIR__.$relativePath;
+            : __DIR__.'/stubs/event.stub';
     }
 
     /**
@@ -143,7 +161,7 @@ class EventMakeCommand extends GeneratorCommand
      */
     protected function getDefaultNamespace($rootNamespace)
     {
-        return $rootNamespace.'\Events';
+        return $this->resolveNamespace($rootNamespace, 'Events');
     }
 
     /**

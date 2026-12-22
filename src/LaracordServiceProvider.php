@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laracord\Application as LaracordApplication;
 use Laracord\Console\Commands;
 use Laracord\Console\Console;
 use Laracord\Console\Prompts;
@@ -112,9 +113,11 @@ abstract class LaracordServiceProvider extends ServiceProvider
             Commands\UpgradeCommand::class,
         ]);
 
-        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by(
-            $request->user()?->id ?: $request->ip()
-        ));
+        if (! RateLimiter::limiter('api')) {
+            RateLimiter::for('api', fn (Request $request) => Limit::perMinute(60)->by(
+                $request->user()?->id ?: $request->ip()
+            ));
+        }
 
         $this->registerMacros();
     }
@@ -202,15 +205,28 @@ abstract class LaracordServiceProvider extends ServiceProvider
      */
     protected function registerDefaultComponents(Laracord $bot): self
     {
-        $bot
-            ->discoverCommands(in: app_path('Commands'), for: 'App\\Commands')
-            ->discoverSlashCommands(in: app_path('SlashCommands'), for: 'App\\SlashCommands')
-            ->discoverContextMenus(in: app_path('Menus'), for: 'App\\Menus')
-            ->discoverEvents(in: app_path('Events'), for: 'App\\Events')
-            ->discoverTasks(in: app_path('Tasks'), for: 'App\\Tasks')
-            ->discoverTasks(in: app_path('Services'), for: 'App\\Services');
+        $this->discoverComponents($bot, in: app_path(), for: 'App');
+
+        if (! $this->app instanceof LaracordApplication) {
+            $this->discoverComponents($bot, in: app_path('Discord'), for: 'App\\Discord');
+        }
+
+        $bot->discoverTasks(in: app_path('Services'), for: 'App\\Services');
 
         return $this;
+    }
+
+    /**
+     * Discover the components in the given directory.
+     */
+    protected function discoverComponents(Laracord $bot, string $in, string $for): void
+    {
+        $bot
+            ->discoverCommands(in: "{$in}/Commands", for: "{$for}\\Commands")
+            ->discoverSlashCommands(in: "{$in}/SlashCommands", for: "{$for}\\SlashCommands")
+            ->discoverContextMenus(in: "{$in}/Menus", for: "{$for}\\Menus")
+            ->discoverEvents(in: "{$in}/Events", for: "{$for}\\Events")
+            ->discoverTasks(in: "{$in}/Tasks", for: "{$for}\\Tasks");
     }
 
     /**

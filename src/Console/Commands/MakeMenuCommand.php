@@ -4,11 +4,14 @@ namespace Laracord\Console\Commands;
 
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Support\Str;
+use Laracord\Console\Commands\Concerns\ResolvesNamespace;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
 class MakeMenuCommand extends GeneratorCommand
 {
+    use ResolvesNamespace;
+
     /**
      * The command name.
      *
@@ -72,7 +75,7 @@ class MakeMenuCommand extends GeneratorCommand
      */
     protected function getDefaultNamespace($rootNamespace)
     {
-        return $rootNamespace.'\Menus';
+        return $this->resolveNamespace($rootNamespace, 'Menus');
     }
 
     /**

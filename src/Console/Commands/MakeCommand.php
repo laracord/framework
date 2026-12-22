@@ -3,12 +3,18 @@
 namespace Laracord\Console\Commands;
 
 use Illuminate\Console\GeneratorCommand;
+use Illuminate\Contracts\Foundation\Application as ApplicationContract;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
+use Laracord\Application;
+use Laracord\Console\Commands\Concerns\ResolvesNamespace;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
 class MakeCommand extends GeneratorCommand
 {
+    use ResolvesNamespace;
+
     /**
      * The command name.
      *
@@ -29,6 +35,18 @@ class MakeCommand extends GeneratorCommand
      * @var string
      */
     protected $type = 'Discord command';
+
+    /**
+     * Create a new command instance.
+     */
+    public function __construct(Filesystem $files, ApplicationContract $app)
+    {
+        if (! $app instanceof Application) {
+            $this->name = 'make:discord-command';
+        }
+
+        parent::__construct($files);
+    }
 
     /**
      * Replace the class name for the given stub.
@@ -57,11 +75,11 @@ class MakeCommand extends GeneratorCommand
      */
     protected function getStub()
     {
-        $relativePath = '/stubs/command.stub';
+        $customPath = $this->laravel->basePath('stubs/'.Str::after($this->getName(), 'make:').'.stub');
 
-        return file_exists($customPath = $this->laravel->basePath(trim($relativePath, '/')))
+        return file_exists($customPath)
             ? $customPath
-            : __DIR__.$relativePath;
+            : __DIR__.'/stubs/command.stub';
     }
 
     /**
@@ -72,7 +90,7 @@ class MakeCommand extends GeneratorCommand
      */
     protected function getDefaultNamespace($rootNamespace)
     {
-        return $rootNamespace.'\Commands';
+        return $this->resolveNamespace($rootNamespace, 'Commands');
     }
 
     /**

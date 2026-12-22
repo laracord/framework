@@ -3,11 +3,14 @@
 namespace Laracord\Console\Commands;
 
 use Illuminate\Console\GeneratorCommand;
+use Laracord\Console\Commands\Concerns\ResolvesNamespace;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputOption;
 
 class TaskMakeCommand extends GeneratorCommand
 {
+    use ResolvesNamespace;
+
     /**
      * The command name.
      *
@@ -51,7 +54,7 @@ class TaskMakeCommand extends GeneratorCommand
      */
     protected function getDefaultNamespace($rootNamespace)
     {
-        return $rootNamespace.'\Tasks';
+        return $this->resolveNamespace($rootNamespace, 'Tasks');
     }
 
     /**
