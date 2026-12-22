@@ -46,6 +46,12 @@ class FlushState
             $this->app->make('livewire')->flushState();
         }
 
-        return $next($request);
+        $redirector = $this->app->make('redirect');
+
+        try {
+            return $next($request);
+        } finally {
+            $this->app->instance('redirect', $redirector);
+        }
     }
 }

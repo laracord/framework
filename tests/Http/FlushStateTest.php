@@ -2,6 +2,8 @@
 
 namespace Laracord\Tests\Http;
 
+use Exception;
+use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Cookie;
@@ -37,6 +39,12 @@ class FlushStateTest extends TestCase
                 Route::get('user', fn () => [Auth::user()?->discord_id, app('auth.driver')->user()?->discord_id]);
                 Route::get('session', fn () => session()->increment('visits'));
                 Route::get('cookie', fn () => Cookie::queue('visitor', 'first'));
+                Route::get('redirector', fn () => app('redirect')::class);
+                Route::get('crash', function () {
+                    app()->bind('redirect', fn () => new class(app('url')) extends Redirector {});
+
+                    throw new Exception('The component crashed.');
+                });
                 Route::get('context', fn () => tap(Context::all(), fn () => Context::add('visitor', 'first')));
             }),
             fn (Laracord $bot) => $bot->withUserModel(User::class),
@@ -108,5 +116,12 @@ class FlushStateTest extends TestCase
     {
         $this->assertSame('[]', $this->read('context', visitor: 'first'));
         $this->assertSame('[]', $this->read('context', visitor: 'second'));
+    }
+
+    public function test_redirects_work_after_a_component_crashes(): void
+    {
+        $this->assertSame(500, $this->visit('crash', 'first')->getStatusCode());
+
+        $this->assertSame(Redirector::class, $this->read('redirector', visitor: 'first'));
     }
 }
