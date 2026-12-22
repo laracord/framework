@@ -6,11 +6,11 @@ use Closure;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Process;
-use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Laracord\Application;
 use Phar;
 use PhpToken;
+use Symfony\Component\Console\Helper\Helper;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Process\Process as SymfonyProcess;
 use Throwable;
@@ -103,7 +103,7 @@ class BuildCommand extends Command
             $files->delete("{$directory}.phar");
         }
 
-        $size = Number::fileSize($files->size($build), precision: 1);
+        $size = Helper::formatMemory($files->size($build));
 
         $this->components->info("The build is ready at <fg=blue>builds/{$name}</> ({$size}).");
 
