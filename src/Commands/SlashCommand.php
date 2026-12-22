@@ -94,7 +94,7 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
             return;
         }
 
-        if ($this->isAdminCommand() && ! $this->isAdmin($interaction->member->user)) {
+        if ($this->isAdminCommand() && ! $this->isAdmin($interaction->user)) {
             $this->handleDenied($interaction);
 
             return;
@@ -132,16 +132,17 @@ abstract class SlashCommand extends ApplicationCommand implements SlashCommandCo
             $value = Arr::get($this->autocomplete(), $path);
 
             if ($option->focused && $value) {
-                $choices = is_callable($value)
+                $choices = collect(is_callable($value)
                     ? $value($interaction, $option->value)
-                    : Arr::wrap($value);
+                    : $value
+                );
 
-                return collect($choices)->map(function ($choice, $key) use ($choices) {
+                return $choices->map(function ($choice, $key) use ($choices) {
                     if ($choice instanceof Choice) {
                         return $choice;
                     }
 
-                    if (Arr::isList($choices)) {
+                    if (Arr::isList($choices->all())) {
                         $key = $choice;
                     }
 

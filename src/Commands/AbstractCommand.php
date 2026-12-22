@@ -122,19 +122,19 @@ abstract class AbstractCommand
      */
     public function isAdmin(User|string $user): bool
     {
-        if (! $user instanceof User) {
-            $user = $this->discord->users->get('id', $user);
+        $id = $user instanceof User
+            ? $user->id
+            : $user;
+
+        if ($admins = $this->bot()->getAdmins()) {
+            return in_array($id, $admins);
         }
 
-        if ($this->bot->getAdmins()) {
-            return in_array($user->id, $this->bot->getAdmins());
-        }
-
-        if (! $this->bot->getUserModel()) {
+        if (! $model = $this->bot()->getUserModel()) {
             return false;
         }
 
-        return $this->bot->getUserModel()::where(['discord_id' => $user->id])->first()?->is_admin ?? false;
+        return $model::where(['discord_id' => $id])->first()?->is_admin ?? false;
     }
 
     /**
@@ -166,13 +166,7 @@ abstract class AbstractCommand
      */
     public function getSyntax(): string
     {
-        $command = $this->getSignature();
-
-        if (filled($this->usage)) {
-            $command .= " `{$this->usage}`";
-        }
-
-        return $command;
+        return $this->getSignature();
     }
 
     /**
@@ -180,7 +174,7 @@ abstract class AbstractCommand
      */
     public function getDescription(): string
     {
-        return $this->description;
+        return $this->description ?? '';
     }
 
     /**

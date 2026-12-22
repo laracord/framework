@@ -83,6 +83,16 @@ abstract class Command extends AbstractCommand implements CommandContract
     }
 
     /**
+     * Retrieve the full command syntax.
+     */
+    public function getSyntax(): string
+    {
+        return filled($this->getUsage())
+            ? "{$this->getSignature()} `{$this->getUsage()}`"
+            : $this->getSignature();
+    }
+
+    /**
      * Retrieve the command aliases.
      */
     public function getAliases(): array

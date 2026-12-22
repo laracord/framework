@@ -37,12 +37,16 @@ trait HasCommands
         }
 
         $prefixes = collect(config('discord.prefix', '!'))
-            ->map(fn ($prefix) => Str::of($prefix)->replace(['@mention', '@self'], (string) $this->discord->user)->trim()->toString())
+            ->map(fn ($prefix) => Str::of($prefix)->replace(['@mention', '@self'], (string) $this->discord?->user)->trim()->toString())
             ->reject(fn ($prefix) => Str::startsWith($prefix, '/'))
             ->filter();
 
         if ($prefixes->isEmpty()) {
             throw new Exception('You must provide a valid command prefix.');
+        }
+
+        if (! $this->discord?->user) {
+            return $prefixes;
         }
 
         return $this->prefixes = $prefixes;
@@ -84,14 +88,14 @@ trait HasCommands
                 return;
             }
 
-            $after = Str::substr($message->content, Str::length($prefix), 1);
+            $content = Str::after($message->content, $prefix);
 
-            if ($after === ' ') {
+            if (Str::startsWith($content, ' ') && ! Str::startsWith($prefix, '<@')) {
                 return;
             }
 
-            $parts = Str::of($message->content)
-                ->after($prefix)
+            $parts = Str::of($content)
+                ->ltrim()
                 ->explode(' ');
 
             $command = $parts->shift();

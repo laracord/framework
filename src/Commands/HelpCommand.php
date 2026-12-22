@@ -64,7 +64,7 @@ class HelpCommand extends Command
      */
     public static function setPerPage(int $perPage): void
     {
-        static::$perPage = max($perPage, 25) ?: static::$perPage;
+        static::$perPage = min(max($perPage, 1), 24);
     }
 
     /**
@@ -72,7 +72,7 @@ class HelpCommand extends Command
      */
     public function handle(Message $message, array $args): void
     {
-        $this->show($message, $args[0] ?? 1);
+        $this->show($message, (int) ($args[0] ?? 1));
     }
 
     /**
@@ -80,12 +80,13 @@ class HelpCommand extends Command
      */
     public function show(Message|Interaction $context, int $page = 1): void
     {
-        $commands = collect($this->bot->getCommands())
+        $commands = collect($this->bot()->getCommands())
             ->filter(fn ($command) => ! $command->isHidden())
             ->filter(fn ($command) => $command->getGuild() ? $context->guild_id === $command->getGuild() : true)
-            ->sortBy('name');
+            ->sortBy(fn ($command) => $command->getName());
 
-        $page = max(1, $page);
+        $pages = (int) max(1, ceil($commands->count() / static::$perPage));
+        $page = min(max(1, $page), $pages);
 
         $items = $commands->forPage($page, static::$perPage);
 
@@ -103,7 +104,6 @@ class HelpCommand extends Command
             $fields['  '] = '';
         }
 
-        $pages = max(1, ceil($commands->count() / static::$perPage));
         $previous = max(1, $page - 1);
         $next = min($pages, $page + 1);
 

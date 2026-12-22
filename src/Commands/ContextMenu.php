@@ -70,7 +70,7 @@ abstract class ContextMenu extends ApplicationCommand implements ContextMenuCont
             return;
         }
 
-        if ($this->isAdminCommand() && ! $this->isAdmin($interaction->member->user)) {
+        if ($this->isAdminCommand() && ! $this->isAdmin($interaction->user)) {
             $this->handleDenied($interaction);
 
             return;
