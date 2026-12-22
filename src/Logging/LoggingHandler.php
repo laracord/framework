@@ -3,7 +3,7 @@
 namespace Laracord\Logging;
 
 use Illuminate\Support\Facades\File;
-use Laracord\Facades\Laracord;
+use Laracord\Laracord;
 use Monolog\Handler\AbstractProcessingHandler;
 use Monolog\Level;
 use Monolog\LogRecord;
@@ -11,23 +11,17 @@ use React\EventLoop\TimerInterface;
 use React\Filesystem\AdapterInterface;
 use React\Filesystem\Factory;
 use React\Filesystem\Node\FileInterface;
-use React\Filesystem\Node\NodeInterface;
-use React\Filesystem\Node\NotExistInterface;
-use React\Filesystem\Stat;
+use RuntimeException;
+use Throwable;
 
-use function React\Promise\all;
+use function React\Promise\resolve;
 
 class LoggingHandler extends AbstractProcessingHandler
 {
     /**
-     * The file handler.
-     */
-    protected ?FileInterface $handle = null;
-
-    /**
      * The filesystem adapter.
      */
-    protected AdapterInterface $filesystem;
+    protected ?AdapterInterface $filesystem = null;
 
     /**
      * The buffer of messages to write.
@@ -35,9 +29,19 @@ class LoggingHandler extends AbstractProcessingHandler
     protected array $buffer = [];
 
     /**
+     * The messages being written.
+     */
+    protected string $pending = '';
+
+    /**
      * The timer for flushing the buffer.
      */
     protected ?TimerInterface $flushTimer = null;
+
+    /**
+     * Determine if a write failure was reported.
+     */
+    protected bool $failed = false;
 
     /**
      * Create a new logger handler instance.
@@ -53,126 +57,6 @@ class LoggingHandler extends AbstractProcessingHandler
         parent::__construct($level, $bubble);
 
         $this->maxSize *= 1024 * 1024;
-
-        $this->filesystem = Factory::create();
-
-        $this->filesystem->detect(dirname($this->path))
-            ->then(fn (NodeInterface $node) => $node instanceof NotExistInterface
-                ? $node->createDirectory()
-                : $node
-            );
-
-        $this->initializeStream();
-
-        $this->flushTimer = Laracord::getLoop()->addPeriodicTimer($this->flushInterval, fn () => $this->flush());
-    }
-
-    /**
-     * Initialize the stream.
-     */
-    protected function initializeStream(): void
-    {
-        $this->filesystem->detect($this->path)
-            ->then(function (NodeInterface $node) {
-                if ($node instanceof NotExistInterface) {
-                    return $node->createFile();
-                }
-
-                return $node;
-            })
-            ->then(fn (FileInterface $node) => $this->handle = $node);
-    }
-
-    /**
-     * Flush the buffer to disk.
-     */
-    protected function flush(): void
-    {
-        if (! $this->handle || blank($this->buffer)) {
-            return;
-        }
-
-        $buffer = implode('', $this->buffer);
-
-        $this->buffer = [];
-
-        $this->handle
-            ->putContents($buffer, FILE_APPEND)
-            ->then(fn () => $this->rotate());
-    }
-
-    /**
-     * Rotate the log file.
-     */
-    protected function rotate(): void
-    {
-        $this->filesystem
-            ->file($this->path)
-            ->stat()
-            ->then(function (?Stat $stat) {
-                if (! $stat || $stat->size() < $this->maxSize) {
-                    return;
-                }
-
-                $promises = [];
-
-                $oldest = "{$this->path}.{$this->maxFiles}";
-
-                $promises[] = $this->filesystem->detect($oldest)
-                    ->then(function (NodeInterface $node) {
-                        if (! ($node instanceof NotExistInterface)) {
-                            return $node->unlink();
-                        }
-                    });
-
-                for ($i = $this->maxFiles - 1; $i >= 1; $i--) {
-                    $existing = "{$this->path}.{$i}";
-                    $latest = "{$this->path}.".($i + 1);
-
-                    $promises[] = $this->filesystem->detect($existing)
-                        ->then(function (NodeInterface $node) use ($latest) {
-                            if ($node instanceof NotExistInterface) {
-                                return;
-                            }
-
-                            return $node->getContents()
-                                ->then(fn (string $contents) => $this->filesystem->detect($latest)
-                                    ->then(fn (NodeInterface $file) => $file instanceof NotExistInterface
-                                        ? $file->createFile()
-                                        : $file
-                                    )
-                                    ->then(fn (FileInterface $file) => $file
-                                        ->putContents($contents)
-                                        ->then(fn () => $node->unlink())
-                                    )
-                                );
-                        });
-                }
-
-                $promises[] = $this->filesystem->detect($this->path)
-                    ->then(function (NodeInterface $node) {
-                        if ($node instanceof NotExistInterface) {
-                            return;
-                        }
-
-                        $latest = "{$this->path}.1";
-
-                        return $node->getContents()
-                            ->then(fn (string $contents) => $this->filesystem->detect($latest)
-                                ->then(fn (NodeInterface $file) => $file instanceof NotExistInterface
-                                    ? $file->createFile()
-                                    : $file
-                                )
-                                ->then(fn (FileInterface $file) => $file
-                                    ->putContents($contents)
-                                    ->then(fn () => $node->unlink())
-                                )
-                            );
-                    });
-
-                return all($promises);
-            })
-            ->then(fn () => $this->initializeStream());
     }
 
     /**
@@ -181,17 +65,180 @@ class LoggingHandler extends AbstractProcessingHandler
     protected function write(LogRecord $record): void
     {
         $this->buffer[] = $record->formatted;
+
+        if (! $this->shouldBuffer($record)) {
+            $this->append($this->pullBuffer());
+
+            return;
+        }
+
+        $this->scheduleFlush();
     }
 
     /**
-     * Close the stream.
+     * Determine if the record should be buffered.
+     */
+    protected function shouldBuffer(LogRecord $record): bool
+    {
+        return $record->level->isLowerThan(Level::Error)
+            && $this->bot()?->isBooted();
+    }
+
+    /**
+     * Retrieve the bot instance.
+     */
+    protected function bot(): ?Laracord
+    {
+        return app()->resolved(Laracord::class)
+            ? app(Laracord::class)
+            : null;
+    }
+
+    /**
+     * Retrieve the filesystem adapter.
+     */
+    protected function filesystem(): AdapterInterface
+    {
+        return $this->filesystem ??= Factory::create();
+    }
+
+    /**
+     * Pull the messages from the buffer.
+     */
+    protected function pullBuffer(): string
+    {
+        if ($this->flushTimer) {
+            $this->bot()?->getLoop()->cancelTimer($this->flushTimer);
+
+            $this->flushTimer = null;
+        }
+
+        $buffer = implode('', $this->buffer);
+
+        $this->buffer = [];
+
+        return $buffer;
+    }
+
+    /**
+     * Schedule the buffer to be flushed.
+     */
+    protected function scheduleFlush(): void
+    {
+        if ($this->pending !== '' || blank($this->buffer)) {
+            return;
+        }
+
+        $this->flushTimer ??= $this->bot()->getLoop()->addTimer($this->flushInterval, function () {
+            $this->flushTimer = null;
+
+            $this->flush();
+        });
+    }
+
+    /**
+     * Flush the buffer without blocking the event loop.
+     */
+    protected function flush(): void
+    {
+        $contents = $this->pullBuffer();
+
+        if (! File::isWritable($this->path)) {
+            $this->append($contents);
+
+            return;
+        }
+
+        $this->pending = $contents;
+
+        resolve($this->filesystem()->file($this->path))
+            ->then(fn (FileInterface $file) => $file->putContents($contents, FILE_APPEND))
+            ->then(function (int $bytes) use ($contents) {
+                if ($bytes !== strlen($contents)) {
+                    throw new RuntimeException('The buffer could not be written.');
+                }
+
+                $this->pending = '';
+            })
+            ->then(function () {
+                $this->rotate();
+
+                $this->failed = false;
+            }, fn () => $this->close())
+            ->catch(fn (Throwable $e) => $this->handleFailure($e))
+            ->finally(fn () => $this->scheduleFlush());
+    }
+
+    /**
+     * Append the contents to the log file.
+     */
+    protected function append(string $contents): void
+    {
+        if ($contents === '') {
+            return;
+        }
+
+        try {
+            File::ensureDirectoryExists(dirname($this->path));
+            File::append($this->path, $contents);
+
+            $this->rotate();
+
+            $this->failed = false;
+        } catch (Throwable $e) {
+            $this->handleFailure($e);
+        }
+    }
+
+    /**
+     * Rotate the log file.
+     */
+    protected function rotate(): void
+    {
+        clearstatcache(true, $this->path);
+
+        if (File::missing($this->path) || File::size($this->path) < $this->maxSize) {
+            return;
+        }
+
+        if ($this->maxFiles < 1) {
+            File::delete($this->path);
+
+            return;
+        }
+
+        for ($i = $this->maxFiles - 1; $i >= 1; $i--) {
+            if (File::exists("{$this->path}.{$i}")) {
+                File::move("{$this->path}.{$i}", "{$this->path}.".($i + 1));
+            }
+        }
+
+        File::move($this->path, "{$this->path}.1");
+    }
+
+    /**
+     * Handle a write failure.
+     */
+    protected function handleFailure(Throwable $e): void
+    {
+        if ($this->failed) {
+            return;
+        }
+
+        $this->failed = true;
+
+        fwrite(STDERR, "Unable to write to the log file [{$this->path}]: {$e->getMessage()}".PHP_EOL);
+    }
+
+    /**
+     * Close the handler.
      */
     public function close(): void
     {
-        if ($this->flushTimer) {
-            Laracord::getLoop()->cancelTimer($this->flushTimer);
-        }
+        $contents = $this->pending.$this->pullBuffer();
 
-        $this->flush();
+        $this->pending = '';
+
+        $this->append($contents);
     }
 }
