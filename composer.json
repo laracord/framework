@@ -25,7 +25,8 @@
     "team-reflex/discord-php": "^10.78.1"
   },
   "require-dev": {
-    "laravel/pint": "^1.15"
+    "laravel/pint": "^1.15",
+    "phpunit/phpunit": "^12.5"
   },
   "autoload": {
     "psr-4": {
@@ -34,6 +35,15 @@
     "files": [
       "src/helpers.php"
     ]
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Laracord\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "lint": "pint --test",
+    "test": "phpunit"
   },
   "config": {
     "sort-packages": true,
