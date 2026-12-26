@@ -4,6 +4,7 @@ namespace Laracord\Bot\Concerns;
 
 use Discord\Parts\Interactions\Command\Option;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Laracord\Bot\Hook;
 use Laracord\Commands\ApplicationCommand;
 use Laracord\Commands\ContextMenu;
@@ -30,41 +31,6 @@ trait HasApplicationCommands
      */
     protected function bootApplicationCommands(): self
     {
-        $existing = [];
-
-        if ($this->isFirstShard()) {
-            $existing[] = $this->discord->application->commands->freshen(['with_localizations' => 'true']);
-        }
-
-        foreach ($this->discord->guilds as $guild) {
-            $existing[] = $guild->commands->freshen(['with_localizations' => 'true'])->catch(function (Throwable $e) use ($guild) {
-                $this->logger->warning("Failed to retrieve the application commands for guild <fg=yellow>{$guild->name}</> ({$guild->id}): {$e->getMessage()}");
-
-                return collect();
-            });
-        }
-
-        $existing = all($existing)->then(fn ($commands) => collect($commands)
-            ->flatMap(fn ($command) => $command->toArray())
-            ->map(fn ($command) => collect($command->getCreatableAttributes())
-                ->merge([
-                    'id' => $command->id,
-                    'guild_id' => $command->guild_id ?? null,
-                    'dm_permission' => $command->guild_id ? null : ($command->dm_permission ?? false),
-                    'default_permission' => $command->default_permission ?? true,
-                ])
-                ->all()
-            )
-            ->map(fn ($command) => array_merge($command, [
-                'options' => json_decode(json_encode($command['options'] ?? []), true),
-            ]))
-            ->filter(fn ($command) => filled($command))
-            ->keyBy('name')
-        );
-
-        $existing = await($existing);
-        $existing = collect($existing);
-
         $registered = collect($this->slashCommands)
             ->merge($this->contextMenus)
             ->filter(fn ($command) => $command->isEnabled())
@@ -85,50 +51,6 @@ trait HasApplicationCommands
                     'attributes' => $attributes,
                 ]];
             });
-
-        $managed = $registered->filter(
-            fn ($command) => $this->shards()->idFor($command['state']->getGuild() ?? '0') === $this->shards()->id()
-        );
-
-        $created = $managed->reject(fn ($command, $name) => $existing->has($name))->filter();
-        $deleted = $existing->reject(fn ($command, $name) => $managed->has($name))->filter();
-
-        $updated = $managed
-            ->filter(fn ($command, $name) => $existing->has($name)
-                && $this->hasApplicationCommandChanged($existing->get($name), $command['attributes'])
-            )
-            ->each(function ($command) use ($existing) {
-                $state = $existing->get($command['state']->getName());
-
-                $current = Arr::get($command, 'attributes.guild_id');
-                $existing = Arr::get($state, 'guild_id');
-
-                if ($current !== $existing) {
-                    $this->unregisterApplicationCommand($state['id'], $existing);
-                }
-            });
-
-        if ($updated->isNotEmpty()) {
-            $this->logger->warning("Updating <fg=yellow>{$updated->count()}</> application command(s).");
-
-            $updated->each(function ($command) {
-                $state = $command['state'];
-
-                $this->registerApplicationCommand($state);
-            });
-        }
-
-        if ($deleted->isNotEmpty()) {
-            $this->logger->warning("Deleting <fg=yellow>{$deleted->count()}</> application command(s).");
-
-            $deleted->each(fn ($command) => $this->unregisterApplicationCommand($command['id'], $command['guild_id'] ?? null));
-        }
-
-        if ($created->isNotEmpty()) {
-            $this->logger->info("Creating <fg=blue>{$created->count()}</> new application command(s).");
-
-            $created->each(fn ($command) => $this->registerApplicationCommand($command['state']));
-        }
 
         $registered->each(function ($command, $name) {
             $this->registerCommandInteractions($command['state']);
@@ -184,9 +106,96 @@ trait HasApplicationCommands
             $this->slashCommands[$command::class] = $command;
         });
 
-        $this->callHook(Hook::AFTER_APPLICATION_COMMANDS_REGISTERED);
+        $this->dispatch(fn () => $this->syncApplicationCommands($registered));
 
         return $this;
+    }
+
+    /**
+     * Create, update, and delete the application commands on Discord.
+     */
+    protected function syncApplicationCommands(Collection $registered): void
+    {
+        $existing = [];
+
+        if ($this->isFirstShard()) {
+            $existing[] = $this->discord->application->commands->freshen(['with_localizations' => 'true']);
+        }
+
+        foreach ($this->discord->guilds as $guild) {
+            $existing[] = $guild->commands->freshen(['with_localizations' => 'true'])->catch(function (Throwable $e) use ($guild) {
+                $this->logger->warning("Failed to retrieve the application commands for guild <fg=yellow>{$guild->name}</> ({$guild->id}): {$e->getMessage()}");
+
+                return collect();
+            });
+        }
+
+        $existing = all($existing)->then(fn ($commands) => collect($commands)
+            ->flatMap(fn ($command) => $command->toArray())
+            ->map(fn ($command) => collect($command->getCreatableAttributes())
+                ->merge([
+                    'id' => $command->id,
+                    'guild_id' => $command->guild_id ?? null,
+                    'dm_permission' => $command->guild_id ? null : ($command->dm_permission ?? false),
+                    'default_permission' => $command->default_permission ?? true,
+                ])
+                ->all()
+            )
+            ->map(fn ($command) => array_merge($command, [
+                'options' => json_decode(json_encode($command['options'] ?? []), true),
+            ]))
+            ->filter(fn ($command) => filled($command))
+            ->keyBy('name')
+        );
+
+        $existing = await($existing);
+        $existing = collect($existing);
+
+        $managed = $registered->filter(
+            fn ($command) => $this->shards()->idFor($command['state']->getGuild() ?? '0') === $this->shards()->id()
+        );
+
+        $created = $managed->reject(fn ($command, $name) => $existing->has($name))->filter();
+        $deleted = $existing->reject(fn ($command, $name) => $managed->has($name))->filter();
+
+        $updated = $managed
+            ->filter(fn ($command, $name) => $existing->has($name)
+                && $this->hasApplicationCommandChanged($existing->get($name), $command['attributes'])
+            )
+            ->each(function ($command) use ($existing) {
+                $state = $existing->get($command['state']->getName());
+
+                $current = Arr::get($command, 'attributes.guild_id');
+                $existing = Arr::get($state, 'guild_id');
+
+                if ($current !== $existing) {
+                    $this->unregisterApplicationCommand($state['id'], $existing);
+                }
+            });
+
+        if ($updated->isNotEmpty()) {
+            $this->logger->warning("Updating <fg=yellow>{$updated->count()}</> application command(s).");
+
+            $updated->each(function ($command) {
+                $state = $command['state'];
+
+                $this->registerApplicationCommand($state);
+            });
+        }
+
+        if ($deleted->isNotEmpty()) {
+            $this->logger->warning("Deleting <fg=yellow>{$deleted->count()}</> application command(s).");
+
+            $deleted->each(fn ($command) => $this->unregisterApplicationCommand($command['id'], $command['guild_id'] ?? null));
+        }
+
+        if ($created->isNotEmpty()) {
+            $this->logger->info("Creating <fg=blue>{$created->count()}</> new application command(s).");
+
+            $created->each(fn ($command) => $this->registerApplicationCommand($command['state']));
+        }
+
+        $this->callHook(Hook::AFTER_APPLICATION_COMMANDS_REGISTERED);
     }
 
     /**

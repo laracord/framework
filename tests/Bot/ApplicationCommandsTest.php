@@ -2,13 +2,18 @@
 
 namespace Laracord\Tests\Bot;
 
+use Discord\Http\Request;
 use Laracord\Commands\ApplicationCommand;
 use Laracord\Commands\ContextMenu;
 use Laracord\Laracord;
+use Laracord\Testing\Fakes\DriverFake;
 use Laracord\Tests\Fixtures\Menus\ShowAvatar;
 use Laracord\Tests\Fixtures\SlashCommands\GreetCommand;
 use Laracord\Tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use React\EventLoop\Loop;
+use React\Promise\Deferred;
+use React\Promise\PromiseInterface;
 
 class ApplicationCommandsTest extends TestCase
 {
@@ -66,6 +71,44 @@ class ApplicationCommandsTest extends TestCase
             'autocomplete' => true,
             ...$attributes,
         ];
+    }
+
+    public function test_the_bot_responds_while_the_existing_commands_are_loading(): void
+    {
+        $loading = new Deferred;
+
+        $this->app->instance(DriverFake::class, new class($loading) extends DriverFake
+        {
+            public function __construct(protected Deferred $loading)
+            {
+                //
+            }
+
+            public function runRequest(Request $request): PromiseInterface
+            {
+                $response = parent::runRequest($request);
+
+                return $request->getMethod() === 'get' && str_contains($request->getUrl(), '/commands')
+                    ? $this->loading->promise()->then(fn () => $response)
+                    : $response;
+            }
+        });
+
+        $command = new GreetCommand;
+
+        $this->bot()->registerSlashCommand($command)->boot();
+
+        $this->tick();
+
+        $this->assertTrue($this->bot()->isBooted());
+        $this->assertRequestNotSent('POST applications/1/commands');
+
+        Loop::addTimer(0.01, fn () => $loading->resolve(null));
+
+        $this->slash('greet', ['who' => 'Alice']);
+
+        $this->assertSame([['who' => 'Alice']], $command->handled);
+        $this->assertRequestSent('POST applications/1/commands');
     }
 
     public function test_new_commands_are_created(): void
